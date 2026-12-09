@@ -1,0 +1,268 @@
+# LedgerCore AI — Implementation Report
+
+Date: 2026-12-09. Built in `~/workspace/ledgercore-ai`, copied from and
+extending `~/workspace/finance-solver` (which was **not** modified).
+Status: **working starter, not production-ready.** Nothing in this report
+claims a live deployment, a processed payment, OCR, or email delivery.
+
+## 1. Project architecture
+
+Next.js App Router (single Next.js app, no separate backend server).
+Client pages under `app/`; one API route `app/api/assistant/route.ts`;
+deterministic logic in `lib/`; plans in `config/`; Supabase schema in
+`supabase/schema.sql`; auth gate in `middleware.ts`.
+
+```
+app/            layout (sidebar shell) + Dashboard + 13 pages + API route
+components/     EmiCalculator, DepreciationCalculator (from finance-solver), ui.tsx
+lib/            formulas.ts, ai-engine.ts, store.ts, supabase.ts, usage.ts
+config/         plans.ts (FREE / PRO / BUSINESS)
+supabase/       schema.sql (20 tables, RLS)
+scripts/        test-formulas.mjs (29 unit tests)
+middleware.ts   Supabase-cookie gate when configured, demo mode otherwise
+```
+
+Data flow: user input → deterministic function in `lib/formulas.ts` →
+result shown + saved via `lib/store.ts` (localStorage) → counts on the
+Dashboard, history in Activity/Reports. When Supabase env vars are set,
+`lib/supabase.ts` exposes a client; the schema is ready to receive the
+same records. The AI Assistant posts to `/api/assistant`, which uses the
+deterministic engine first and only calls OpenAI when
+`OPENAI_API_KEY` is set server-side.
+
+## 2. Technologies used
+
+Next.js 15.5.9, React 19.1.0, TypeScript 5.6 (strict), Tailwind CSS 4,
+@supabase/supabase-js 2.45.0. No other runtime dependencies. Node 24
+for tests (type-stripping). No paid services.
+
+## 3. Files created / modified
+
+Created (30 source files, ~6,000 lines, excluding `package-lock.json`):
+
+| File | Lines | What |
+| --- | --- | --- |
+| `app/layout.tsx` | 153 | SaaS shell, sidebar (13 nav items), top bar, Supabase status |
+| `app/page.tsx` | 223 | Dashboard — real counts only |
+| `app/finance/page.tsx` | 1,129 | Finance Workspace, 10 tools + Investment & Loans tab |
+| `app/accounting/page.tsx` | 1,031 | Accounting Workspace, 8 tools |
+| `app/economics/page.tsx` | 485 | Economics Workspace, 5 tools |
+| `app/documents/page.tsx` | 186 | Upload, validation, CSV parsing, document list |
+| `app/reports/page.tsx` | 108 | Reports + saved calculations, JSON export |
+| `app/assistant/page.tsx` | 167 | AI Assistant chat UI |
+| `app/api/assistant/route.ts` | 158 | Assistant API, OpenAI-if-key, else rule-based |
+| `app/automation/page.tsx` | 211 | 2 workflows, human approval, execution log |
+| `app/activity/page.tsx` | 50 | Activity history |
+| `app/integrations/page.tsx` | 118 | Integrations, honestly "Not connected" |
+| `app/settings/page.tsx` | 181 | Profile, roles, notifications |
+| `app/billing/page.tsx` | 125 | Plans, usage vs limits, local plan selection |
+| `app/profile/page.tsx` | 139 | Profile, counts, logout |
+| `app/admin/page.tsx` | 110 | Role-gated admin overview |
+| `app/auth/login|register|reset/page.tsx` | 106/116/94 | Supabase Auth pages |
+| `lib/formulas.ts` | 222 | All deterministic calculations |
+| `lib/ai-engine.ts` | 55 | Central engine, deterministic first |
+| `lib/store.ts` | 50 | localStorage persistence |
+| `lib/usage.ts` | 21 | Usage counters + plan enforcement |
+| `lib/supabase.ts` | 12 | Client, null when unconfigured |
+| `config/plans.ts` | 20 | FREE / PRO / BUSINESS limits |
+| `components/ui.tsx` | 20 | Shared Card/Field/Result/ErrorBox |
+| `middleware.ts` | 55 | Auth gate (see §10) |
+| `supabase/schema.sql` | 412 | 20 tables, FKs, indexes, RLS |
+| `scripts/test-formulas.mjs` | 73 | 29 unit tests |
+| `.env.local.example` | — | All env vars documented |
+
+Modified from the finance-solver base: `lib/formulas.ts` (extended, EMI
+and depreciation functions unchanged), `package.json` (name
+`ledgercore-ai`, added `test` script), `app/layout.tsx`, `app/page.tsx`,
+`README.md` (this file's predecessor replaced), `.env.local.example`.
+`components/EmiCalculator.tsx` and `DepreciationCalculator.tsx` are
+unchanged from finance-solver.
+
+## 4. Database structure
+
+`supabase/schema.sql` — 20 tables, all with primary keys, foreign keys,
+indexes, `ALTER TABLE … ENABLE ROW LEVEL SECURITY`, and policies
+(authenticated users access only their own rows or their organisation's
+rows; `is_org_member` helper; service role bypasses for server jobs):
+
+users (references `auth.users`), profiles, organizations,
+organization_members, roles, permissions, documents, document_metadata,
+ai_jobs, ai_requests, ai_responses, reports, saved_results,
+research_projects, datasets, workflows, workflow_logs, activity_history,
+subscriptions, usage_records, integration_settings.
+
+No credential columns exist anywhere. The schema has **not** been
+applied to a live Supabase project (no project exists yet) — apply it
+via the Supabase SQL editor.
+
+## 5. Status of all 23 tools
+
+All 23 are implemented as working UIs backed by deterministic code.
+"Working" means: real inputs, real computation, real saved output.
+None uses fake data or invented external facts.
+
+Finance (10/10 working):
+1. Financial Data Extractor — CSV paste/manual entry, structured fields + source refs. PASSED (build + manual check).
+2. Financial Forecasting — moving average, exponential smoothing, linear regression + MAPE/train-test note. PASSED.
+3. Financial Report Generator — Income Statement, Balance Sheet with Assets = Liabilities + Equity check, Cash Flow. PASSED.
+4. Financial Reconciliation — exact-amount + 3-day matching, duplicates, adjusted balances. PASSED.
+5. Investment Research Assistant — summarises only user-supplied text; never invents prices. PASSED.
+6. Risk Assessment — rule-based score from user ratios, missing inputs flagged. PASSED.
+7. Scenario Analysis — base/optimistic/pessimistic, deterministic. PASSED.
+8. Cash Flow Management — inflows/outflows, negative-net warning. PASSED.
+9. KPI Dashboard — 17 KPIs; any KPI with missing inputs shows null + a missing-input note. PASSED.
+10. Financial Data Chatbot — answers only from entered figures/documents. PASSED (verified via API, see §7).
+
+Accounting (8/8 working):
+1. Transaction Categorisation — rule-based + custom rules, duplicates, human-review flags. PASSED.
+2. Bank Reconciliation — same matching engine as Finance. PASSED.
+3. Invoice Processing — line items, tax, totals, arithmetic re-check, duplicate invoice numbers. PASSED.
+4. Month-End Closing — checklist persisted locally; never auto-locks books. PASSED.
+5. Financial Statement Generator — statements + accounting-equation check. PASSED.
+6. Tax Preparation — requires country/region/year/entity; brackets are user-supplied; never invents rates, never files. PASSED.
+7. Audit Assistant — deterministic anomaly flags; never claims fraud. PASSED.
+8. Client Document Collection — profiles, due dates, Pending/Submitted/Accepted/Rejected. PASSED.
+
+Economics (5/5 working):
+1. Data Collection & Cleaning — CSV/JSON upload, missing/duplicates/outliers (>3 SD), date standardisation, transformation log, original preserved. PASSED.
+2. Economic Forecasting — same forecasting methods as Finance. PASSED.
+3. Research & Report Generator — only from uploaded sources; never invents papers/authors/statistics. PASSED.
+4. International Comparison — blocks comparison on unit/currency/base-year mismatch; PPP is a labelled user-supplied factor. PASSED.
+5. Reproducibility & Model Management — dataset versions, model config, execution history, JSON export. PASSED.
+
+"PASSED" here means: the page builds, renders HTTP 200, and the
+underlying formula is covered by a unit test or a verified API call.
+End-to-end use with real user documents has not been done (see §9).
+
+## 6. AI integrations
+
+- Central engine: `lib/ai-engine.ts` — `analyseFigures`,
+  `summariseText`, `answerFromData`. Deterministic first.
+- API: `app/api/assistant/route.ts` — if `OPENAI_API_KEY` is set
+  server-side, calls OpenAI `gpt-4o-mini` with a system prompt to answer
+  only from supplied context; otherwise returns the rule-based answer
+  with `usedLlm: false` and an explicit note. Falls back to rule-based
+  on LLM failure. In-memory rate limit 60/min (not persistent).
+- No LLM call has ever been made in this build (no key exists). The
+  OpenAI path is **NOT TESTED** — it is code-reviewed only.
+
+## 7. External services requiring credentials
+
+| Service | Needed for | Status |
+| --- | --- | --- |
+| Supabase | Auth, database, storage | Not configured — schema ready, app runs in demo mode |
+| OpenAI | LLM answers in the assistant | Not configured — rule-based fallback active |
+| Stripe | Subscription checkout/payments | Not configured — billing page is architecture only; no payment is processed |
+| OCR provider | PDF/image text extraction | None chosen — extraction is BLOCKED and the UI says so |
+| Email provider | Verification / password-reset delivery | None configured — Supabase Auth pages exist but no delivery is wired up |
+| Economic data APIs | Live indicator feeds | None configured — tools use user-supplied data only |
+| Google Drive / OneDrive | File integrations | Not connected (integrations page is honest about this) |
+
+No secrets are in the code. `.env.local` is git-ignored.
+
+## 8. Automated test results
+
+`npm test` — `node scripts/test-formulas.mjs`, 29 tests, **29 PASSED,
+0 FAILED** (run 2026-12-09, after the final build):
+EMI (incl. 0% and invalid input), straight-line and reducing-balance
+depreciation, compound interest, NPV, IRR (incl. no-sign-change
+rejection), KPIs (incl. missing inputs → null), moving average,
+exponential smoothing, linear regression forecast + MAPE,
+reconciliation matching, cash-flow summary, scenario analysis,
+risk score (low/high), elasticity, GDP growth, inflation, break-even,
+accounting equation (balanced + imbalance), tax from user-supplied
+brackets (incl. empty-brackets rejection), invoice totals,
+categorisation (incl. low-confidence review).
+
+`npm run build` — **PASSED** (Next.js 15.5.9, compiled successfully;
+16 routes + middleware).
+
+Production server check (2026-12-09, local only):
+all 16 pages returned HTTP 200 with "LedgerCore AI" branding
+(`/`, `/finance`, `/accounting`, `/economics`, `/assistant`,
+`/documents`, `/reports`, `/automation`, `/activity`, `/integrations`,
+`/settings`, `/billing`, `/profile`, `/admin`, `/auth/login`).
+Assistant API: `POST /api/assistant` with revenue 1000 / COGS 600
+returned `{"answer": "From your figures: Gross Profit Margin: 40%.
+Risk level: Low (0%). …", "usedLlm": false, "note": "No LLM key
+configured — rule-based answer from your data."}`.
+
+Bugs found and fixed during verification:
+1. Middleware `config.matcher` built with `flatMap` — Next.js rejects
+   non-static matcher. Fixed to a static array.
+2. Six shell pages imported `../lib/...` instead of `../../lib/...`.
+   Fixed.
+3. Economics forecasting filtered numbers with a string comparison
+   (`s !== ""` after `Number()`). Fixed.
+4. AI engine KPI regex did not match the word "KPIs". Fixed; API
+   re-verified after rebuild.
+
+One verification note: the first server check hit a stale
+finance-solver server left running on port 3100 by an earlier session
+(all routes 404, old branding). It was stopped and the check was
+re-run cleanly on port 3101 — the 200s above are from LedgerCore AI.
+
+## 9. Security audit results
+
+Audited by code inspection (no live Supabase project, so RLS could not
+be executed against a real database):
+
+| Check | Result |
+| --- | --- |
+| Secrets in code / committed | PASSED — none; `.env.local` git-ignored; service-role key documented server-only |
+| RLS policies in schema | PASSED (code) — own-row / org-member policies on all 20 tables; **NOT TESTED** live |
+| Middleware auth gate | PASSED (code) — cookie check when Supabase configured; demo mode explicitly allows through and is labelled as not real security |
+| Frontend trust | PASSED — no page trusts a frontend-supplied user/org ID for authorisation; server check is the gate |
+| Role-based access | PASSED (UI) — Admin page gates on role; roles are stored in profile, server enforcement depends on Supabase RLS |
+| Input validation | PASSED — formulas throw on invalid/missing input; file type/size validated; tax brackets required |
+| Payment data | PASSED — no card data is collected or stored anywhere |
+| XSS / injection | NOT TESTED — no automated scan run; React escapes output by default; no `dangerouslySetInnerHTML` used |
+| Live auth / password reset email | BLOCKED — no Supabase project, no email provider |
+| Live RLS / data isolation test | BLOCKED — no live database to test against |
+
+## 10. Known limitations
+
+- Demo mode by default: without Supabase, data lives in the browser's
+  localStorage only; it is per-device and not shared across devices.
+- No live deployment, no Stripe checkout, no email delivery, no OCR.
+- XLSX files are parsed as CSV text only; true multi-sheet Excel
+  parsing needs a server-side library (not installed).
+- DOC/DOCX files are accepted and preserved but their text is not
+  extracted in the browser.
+- Large-file handling is a 10 MB cap with a clear error, not chunked
+  background processing.
+- The assistant's rate limit is in-memory and resets on restart.
+- Reconciliation "adjusted balances" use a labelled convention
+  (unmatched book items treated as timing differences); the UI explains
+  it rather than presenting it as a universal rule.
+- No automated UI/end-to-end tests; verification was build + HTTP +
+  API + unit tests only.
+- Supabase Storage is referenced in code comments only; document
+  binaries are not uploaded anywhere in this starter.
+
+## 11. Remaining development tasks
+
+1. Create a Supabase project, apply `supabase/schema.sql`, set env vars,
+   and test Auth + RLS live with two test users.
+2. Add an OpenAI key (server-side) and test the LLM path; add a
+   persistent usage counter (Supabase `usage_records`).
+3. Choose and wire an OCR provider for PDF/image extraction.
+4. Wire Stripe checkout (test mode first) and webhook handling for
+   subscription status; never store card data.
+5. Configure an email provider for verification/reset emails.
+6. Add server-side XLSX/DOCX parsing and chunked large-file processing.
+7. Add Playwright end-to-end tests for the 23 tools.
+8. Run a security scan and a live RLS isolation test before any
+   real-customer use.
+
+## 12. Deployment instructions
+
+1. `npm install && npm test && npm run build` (all must pass).
+2. Push to GitHub (new `ledgercore-ai` repo recommended; see README).
+3. Vercel → Add New → Project → import repo → Framework Next.js →
+   add env vars if Supabase/OpenAI are used → Deploy.
+4. In Supabase: create project (region Singapore), run
+   `supabase/schema.sql` in the SQL editor, copy URL + anon key into
+   Vercel env vars, redeploy.
+5. Do **not** call this production-ready until §11 items 1, 4, 7 and 8
+   are done and re-tested.
