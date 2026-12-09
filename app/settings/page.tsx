@@ -1,0 +1,181 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { getProfile, saveProfile } from "../../lib/store";
+
+const ROLES = ["Individual", "Org Owner", "Admin", "Team Member"] as const;
+
+type Notifications = {
+  emailNotifications: boolean;
+  weeklySummary: boolean;
+  workflowAlerts: boolean;
+};
+
+const NOTIFICATION_KEY = "lc.settings.notifications";
+
+const DEFAULT_NOTIFICATIONS: Notifications = {
+  emailNotifications: true,
+  weeklySummary: false,
+  workflowAlerts: true,
+};
+
+export default function SettingsPage() {
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [role, setRole] = useState<string>("Individual");
+  const [organisation, setOrganisation] = useState("");
+  const [notifications, setNotifications] =
+    useState<Notifications>(DEFAULT_NOTIFICATIONS);
+  const [saved, setSaved] = useState(false);
+
+  useEffect(() => {
+    const p = getProfile();
+    setName(p.name);
+    setEmail(p.email);
+    setRole(p.role);
+    setOrganisation(p.organisation);
+    try {
+      const raw = localStorage.getItem(NOTIFICATION_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as Partial<Notifications>;
+        setNotifications({ ...DEFAULT_NOTIFICATIONS, ...parsed });
+      }
+    } catch {
+      // Keep defaults if stored settings are unreadable.
+    }
+  }, []);
+
+  function saveNotifications(next: Notifications) {
+    setNotifications(next);
+    try {
+      localStorage.setItem(NOTIFICATION_KEY, JSON.stringify(next));
+    } catch {
+      // Local storage unavailable; settings are kept in memory only.
+    }
+  }
+
+  function onSaveProfile(e: React.FormEvent) {
+    e.preventDefault();
+    saveProfile({ name, email, role, organisation });
+    setSaved(true);
+  }
+
+  return (
+    <div className="space-y-6">
+      <header>
+        <h1 className="text-3xl font-bold">Settings</h1>
+        <p className="mt-1 text-slate-600">
+          Your profile and preferences. Profile data is stored locally in
+          this browser until Supabase is configured.
+        </p>
+      </header>
+
+      <form
+        onSubmit={onSaveProfile}
+        className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6"
+      >
+        <h2 className="font-semibold">Profile</h2>
+        <div>
+          <label htmlFor="settings-name" className="text-sm font-medium">
+            Name
+          </label>
+          <input
+            id="settings-name"
+            type="text"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            className="mt-1 w-full rounded-xl border border-slate-300 px-4 py-2 text-sm focus:border-slate-500 focus:outline-none"
+          />
+        </div>
+        <div>
+          <label htmlFor="settings-email" className="text-sm font-medium">
+            Email
+          </label>
+          <input
+            id="settings-email"
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            className="mt-1 w-full rounded-xl border border-slate-300 px-4 py-2 text-sm focus:border-slate-500 focus:outline-none"
+          />
+        </div>
+        <div>
+          <label htmlFor="settings-role" className="text-sm font-medium">
+            Role
+          </label>
+          <select
+            id="settings-role"
+            value={role}
+            onChange={(e) => setRole(e.target.value)}
+            className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm focus:border-slate-500 focus:outline-none"
+          >
+            {ROLES.map((r) => (
+              <option key={r} value={r}>
+                {r}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label htmlFor="settings-org" className="text-sm font-medium">
+            Organisation
+          </label>
+          <input
+            id="settings-org"
+            type="text"
+            value={organisation}
+            onChange={(e) => setOrganisation(e.target.value)}
+            className="mt-1 w-full rounded-xl border border-slate-300 px-4 py-2 text-sm focus:border-slate-500 focus:outline-none"
+          />
+        </div>
+        {saved && (
+          <p className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-700">
+            Profile saved.
+          </p>
+        )}
+        <button
+          type="submit"
+          className="rounded-xl bg-slate-900 px-5 py-2 text-sm font-semibold text-white"
+        >
+          Save profile
+        </button>
+      </form>
+
+      <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6">
+        <h2 className="font-semibold">Notifications</h2>
+        {(
+          [
+            ["emailNotifications", "Email notifications"],
+            ["weeklySummary", "Weekly summary"],
+            ["workflowAlerts", "Workflow alerts"],
+          ] as const
+        ).map(([key, label]) => (
+          <label key={key} className="flex items-center gap-3 text-sm">
+            <input
+              type="checkbox"
+              checked={notifications[key]}
+              onChange={(e) =>
+                saveNotifications({ ...notifications, [key]: e.target.checked })
+              }
+              className="h-4 w-4"
+            />
+            {label}
+          </label>
+        ))}
+        <p className="text-xs text-slate-400">
+          Notification preferences are stored locally in this browser only.
+        </p>
+      </section>
+
+      <section className="rounded-2xl border border-red-200 bg-red-50 p-6">
+        <h2 className="font-semibold text-red-800">Secrets — read this</h2>
+        <p className="mt-1 text-sm text-red-700">
+          Never paste API keys, service-role keys, Stripe secrets or passwords
+          into this app or any page in it. Secrets belong in server-side
+          environment variables (.env.local) and are never stored in the
+          browser, localStorage, or the database.
+        </p>
+      </section>
+    </div>
+  );
+}
