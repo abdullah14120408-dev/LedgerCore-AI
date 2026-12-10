@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { initializePaddle, type Paddle } from "@paddle/paddle-js";
 import { getPlan, logActivity, setPlan } from "../../lib/store";
 import { getUsage } from "../../lib/usage";
 import { getPlan as getPlanConfig, PLANS, type Plan } from "../../config/plans";
@@ -13,16 +14,40 @@ export default function BillingPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [usageSource, setUsageSource] = useState<"supabase" | "local">("local");
   const [busy, setBusy] = useState(false);
+  const [paddle, setPaddle] = useState<Paddle | null>(null);
+  const [paddleReady, setPaddleReady] = useState(false);
 
   useEffect(() => {
     setPlanId(getPlan());
     const params = new URLSearchParams(window.location.search);
     if (params.get("checkout") === "success") {
-      setNotice(
-        "Payment completed — Stripe is confirming the subscription. Your plan updates once the Stripe webhook records it (usually within a minute); refresh this page to see it."
-      );
+      if (params.get("provider") === "paddle") {
+        setNotice(
+          "Payment completed — Paddle is confirming the subscription. Your plan updates once the Paddle webhook records it (usually within a minute); refresh this page to see it. The success page alone does not unlock a plan."
+        );
+      } else {
+        setNotice(
+          "Payment completed — Stripe is confirming the subscription. Your plan updates once the Stripe webhook records it (usually within a minute); refresh this page to see it."
+        );
+      }
     } else if (params.get("checkout") === "cancelled") {
       setNotice("Checkout was cancelled — no payment was processed.");
+    }
+    // Load Paddle.js (live payment route) when a client token is set.
+    // Without a token the Paddle buttons stay disabled with an honest
+    // note; nothing is faked.
+    const token = process.env.NEXT_PUBLIC_PADDLE_CLIENT_TOKEN;
+    if (token) {
+      const env =
+        process.env.NEXT_PUBLIC_PADDLE_ENV === "production"
+          ? "production"
+          : "sandbox";
+      void initializePaddle({ environment: env, token })
+        .then((p) => {
+          setPaddle(p ?? null);
+          setPaddleReady(Boolean(p));
+        })
+        .catch(() => setPaddleReady(false));
     }
     // Prefer persistent server usage when signed in; fall back to the
     // local counters and label them as local (demo) below.
@@ -53,7 +78,8 @@ export default function BillingPage() {
   const plans: Plan[] = Object.values(PLANS);
 
   function selectPlan(plan: Plan) {
-    // FREE needs no payment; paid plans go through Stripe Checkout.
+    // FREE needs no payment; paid plans go through Paddle Checkout
+    // (live route). Stripe Checkout is kept only as a test-mode option.
     if (plan.id === "FREE") {
       setPlan(plan.id);
       setPlanId(plan.id);
@@ -61,10 +87,52 @@ export default function BillingPage() {
       setNotice(`Plan set to ${plan.name}.`);
       return;
     }
-    void checkout(plan.id);
+    void checkoutPaddle(plan.id);
   }
 
-  async function checkout(planId: string) {
+  async function checkoutPaddle(planId: string) {
+    setBusy(true);
+    setNotice(null);
+    try {
+      const res = await fetch("/api/paddle/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ planId }),
+      });
+      const data = (await res.json()) as {
+        priceId?: string;
+        customerEmail?: string;
+        customData?: { userId: string; planId: string };
+        successUrl?: string;
+        error?: string;
+      };
+      if (!res.ok || !data.priceId) {
+        setNotice(
+          data.error ??
+            "Checkout could not be started. Paddle is not configured — no payment was processed."
+        );
+        return;
+      }
+      if (!paddle) {
+        setNotice(
+          "Paddle.js did not load (no client token). Set NEXT_PUBLIC_PADDLE_CLIENT_TOKEN in Vercel — no payment was processed."
+        );
+        return;
+      }
+      paddle.Checkout.open({
+        items: [{ priceId: data.priceId, quantity: 1 }],
+        customer: { email: data.customerEmail ?? "" },
+        customData: data.customData ?? { userId: "", planId },
+        settings: { successUrl: data.successUrl },
+      });
+    } catch {
+      setNotice("Checkout could not be started. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function checkoutStripe(planId: string) {
     setBusy(true);
     setNotice(null);
     try {
@@ -120,10 +188,13 @@ export default function BillingPage() {
       <header>
         <h1 className="text-3xl font-bold">Subscription and Billing</h1>
         <p className="mt-1 text-slate-600">
-          Paid plans are charged through Stripe Checkout (test mode until
-          live keys are set). FREE needs no payment. If Stripe is not
-          configured, checkout returns an honest error and no payment is
-          processed.
+          Paid plans are charged through Paddle (the live payment route
+          for Pakistan-based sellers — Paddle is the Merchant of Record
+          and handles tax/VAT). Stripe Checkout is kept only in test
+          mode. FREE needs no payment. If Paddle is not configured,
+          checkout returns an honest error and no payment is processed.
+          A plan is unlocked only when the Paddle webhook records it,
+          never from the checkout success page.
         </p>
         <button
           type="button"
@@ -131,7 +202,7 @@ export default function BillingPage() {
           disabled={busy}
           className="mt-3 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 disabled:opacity-40"
         >
-          Manage subscription in Stripe portal
+          Manage subscription in Stripe portal (test mode only)
         </button>
       </header>
 
@@ -201,15 +272,27 @@ export default function BillingPage() {
               <button
                 type="button"
                 onClick={() => selectPlan(plan)}
-                disabled={isCurrent || busy}
+                disabled={isCurrent || busy || (plan.id !== "FREE" && !paddleReady)}
                 className="mt-5 w-full rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-40"
               >
                 {isCurrent
                   ? "Current plan"
                   : plan.id === "FREE"
                     ? "Select Free"
-                    : `Subscribe to ${plan.name} with Stripe`}
+                    : paddleReady
+                      ? `Subscribe to ${plan.name} with Paddle`
+                      : `Paddle not configured — set the client token`}
               </button>
+              {!isCurrent && plan.id !== "FREE" && (
+                <button
+                  type="button"
+                  onClick={() => void checkoutStripe(plan.id)}
+                  disabled={busy}
+                  className="mt-2 w-full rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 disabled:opacity-40"
+                >
+                  {`Subscribe to ${plan.name} with Stripe (test mode only)`}
+                </button>
+              )}
             </div>
           );
         })}

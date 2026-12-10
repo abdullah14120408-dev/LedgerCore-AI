@@ -48,13 +48,18 @@ extended into a full SaaS shell with 23 tools across three workspaces.
   `/login` and `/register` redirect to `/auth/login` and `/auth/register`.
 - **SaaS** — FREE / PRO / BUSINESS plans in `config/plans.ts`, usage
   limits enforced in `lib/usage.ts` (local) and `lib/usage-server.ts`
-  (Supabase `usage_records`, enforced in `/api/assistant`). Stripe
-  Checkout, webhook and customer portal are wired in test mode
-  (`/api/stripe/*`) but do nothing until Stripe test keys and price IDs
-  are set — without them they return an honest error and no payment is
-  processed. Organisation roles (Individual, Org Owner, Admin, Team
-  Member), settings, admin overview, integrations page (all honestly
-  "Not connected").
+  (Supabase `usage_records`, enforced in `/api/assistant`). **Paddle
+  is the live payment route** (Merchant of Record — it sells the
+  subscription and handles tax/VAT, which matters because Stripe is
+  not available to Pakistan-based sellers): Paddle Checkout
+  (`/api/paddle/checkout` + Paddle.js overlay) and a signature-verified
+  webhook (`/api/paddle/webhook`) that unlocks plans only on verified
+  events. Stripe Checkout, webhook and customer portal are kept in
+  test mode only (`/api/stripe/*`) and do nothing until Stripe test
+  keys and price IDs are set — without them they return an honest
+  error and no payment is processed. Organisation roles (Individual,
+  Org Owner, Admin, Team Member), settings, admin overview,
+  integrations page (all honestly "Not connected").
 - **Security & legal** — security headers in `next.config.ts`,
   `/terms` and `/privacy` pages, and account/data deletion from the
   User Profile page (deletes the user's database rows, Storage files
@@ -81,7 +86,11 @@ LLM answers.
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Optional | Supabase anon key (browser-safe) |
 | `SUPABASE_SERVICE_ROLE_KEY` | Optional | **Server only. Never in the browser, never committed.** |
 | `OPENAI_API_KEY` | Optional | Server only. Without it the assistant is rule-based and says so. No LLM call is ever made without it. |
-| `STRIPE_SECRET_KEY`, `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` | Optional | Test-mode keys. Checkout/webhook/portal are wired but return an honest error until these are set. |
+| `NEXT_PUBLIC_PADDLE_CLIENT_TOKEN`, `NEXT_PUBLIC_PADDLE_ENV` | Optional | Paddle client token (browser-safe) and `sandbox` or `production`. Paddle checkout does nothing until these are set. |
+| `NEXT_PUBLIC_PADDLE_PRICE_PRO`, `NEXT_PUBLIC_PADDLE_PRICE_BUSINESS` | Optional | Paddle price IDs (`pri_...`) for the PRO ($19) and BUSINESS ($49) plans, created in the Paddle dashboard (sandbox first). |
+| `PADDLE_API_KEY` | Optional | **Server only.** Paddle API key, needed for webhook verification. |
+| `PADDLE_WEBHOOK_SECRET` | Optional | **Server only.** From the Paddle webhook destination (`/api/paddle/webhook`). Required for the webhook to accept events. |
+| `STRIPE_SECRET_KEY`, `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` | Optional | Test-mode keys only — Stripe is the test route, not the live route. Checkout/webhook/portal are wired but return an honest error until these are set. |
 | `STRIPE_WEBHOOK_SECRET` | Optional | From the Stripe webhook endpoint (test mode). Required for the webhook to accept events. |
 | `STRIPE_PRICE_PRO`, `STRIPE_PRICE_BUSINESS` | Optional | Price IDs for the PRO ($19) and BUSINESS ($49) plans, created in the Stripe dashboard (test mode). |
 | `OCR_PROVIDER`, `OCR_API_KEY` | Optional | Server only. No OCR provider is chosen yet — until one is, PDF/image extraction stays BLOCKED. |
@@ -126,11 +135,26 @@ git push -u origin main
 
 ## Honest limitations
 
+- **Paddle (live route) is wired but NOT configured and NOT TESTED:**
+  no Paddle account, keys or price IDs exist yet, so Paddle checkout
+  returns an honest error and no payment is processed. A Paddle
+  sandbox test checkout + webhook delivery has never run — that is
+  **NOT TESTED** until a sandbox account is approved, sandbox keys
+  and PRO/BUSINESS price IDs are set in Vercel, the webhook
+  destination is created, and a sandbox checkout (card
+  4242 4242 4242 4242) is run. The Paddle subscription id is stored in
+  the `subscriptions.stripe_subscription_id` column (labelled in code
+  as the provider subscription id) because the deployed schema has no
+  `paddle_subscription_id` column; an optional migration adding one
+  is in `supabase/migrations/001_paddle_subscription_id.sql` — it is
+  NOT required and the code does not read that column yet.
 - Stripe is wired in test mode only and is **not configured**: no Stripe
   keys or price IDs have been supplied, so checkout returns an honest
   error and no payment is processed. The webhook has never received a
   real Stripe event — that is **NOT TESTED** until test-mode keys, a
-  webhook endpoint and a test checkout are run.
+  webhook endpoint and a test checkout are run. Stripe is the test
+  route only: it is not available to Pakistan-based sellers, so it
+  must not be used as the live payment route.
 - No OCR provider is chosen and no OCR key exists; PDF/image extraction
   is **BLOCKED**. Server XLSX/DOCX parsing works (verified 2026-12-10).
 - Email delivery depends on Supabase Auth settings in the dashboard;

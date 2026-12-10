@@ -359,3 +359,70 @@ that has not been supplied.
    Vercel env vars, redeploy.
 5. Do **not** call this production-ready until §11 items 1, 4, 7 and 8
    are done and re-tested.
+
+## 13. Paddle billing (live payment route) — added 2026-12-10
+
+Why: Stripe is not available to Pakistan-based sellers, so Stripe
+stays as the test route only and Paddle (Merchant of Record) is the
+live payment route. Paddle sells the subscription, handles tax/VAT,
+and pays the seller out. Lemon Squeezy was NOT used: it closed new
+sign-ups on 2026-11-16 and stops processing payments on 2027-03-31.
+
+New dependencies: `@paddle/paddle-js` 1.6.6, `@paddle/paddle-node-sdk`
+3.13.0 (API verified against developer.paddle.com and the installed
+SDK types: `Paddle` constructor with `Environment.sandbox` /
+`Environment.production`, `paddle.webhooks.unmarshal(rawBody, secret,
+signature)`, `EventName.SubscriptionCreated/Updated/Canceled`,
+`TransactionCompleted`, `TransactionPaymentFailed`).
+
+New code:
+- `lib/paddle.ts` — server helper, null without `PADDLE_API_KEY`;
+  env defaults to sandbox unless `NEXT_PUBLIC_PADDLE_ENV` is
+  `production`; price IDs from `NEXT_PUBLIC_PADDLE_PRICE_PRO` /
+  `NEXT_PUBLIC_PADDLE_PRICE_BUSINESS`.
+- `POST /api/paddle/checkout` — signed-in user only (401), 503
+  without a client token or price ID. Returns priceId, clientToken,
+  environment, customerEmail, customData `{userId, planId}` and a
+  successUrl. It creates no transaction; Paddle.js opens the overlay
+  in the browser.
+- `POST /api/paddle/webhook` — verifies `Paddle-Signature` against
+  the raw body via `unmarshal` (400 on failure, 503 without
+  `PADDLE_API_KEY` / `PADDLE_WEBHOOK_SECRET` / Supabase service key).
+  `subscription.created/activated/updated` upserts the
+  `subscriptions` row, `subscription.canceled` sets `cancelled`,
+  `transaction.completed` marks the subscription active,
+  `transaction.payment_failed` marks it `past_due`. A plan is
+  unlocked ONLY here, never from the checkout success page.
+  Paddle status `canceled` is stored as `cancelled` (the DB check
+  spelling); `paused` is also stored as `cancelled` because the DB
+  status check has no paused value — paid access is revoked until a
+  later `subscription.updated` restores it.
+- `app/billing/page.tsx` — paid plans now subscribe with Paddle
+  (primary button, disabled with an honest note until Paddle.js
+  loads); Stripe checkout remains as a labelled "test mode only"
+  button and the Stripe portal button is labelled test mode only.
+- `supabase/migrations/001_paddle_subscription_id.sql` — OPTIONAL
+  migration adding a dedicated `paddle_subscription_id` column. It
+  is NOT required: the deployed schema has no such column, so the
+  webhook stores the Paddle subscription id in the existing
+  `stripe_subscription_id` column, labelled in code as the provider
+  subscription id. The code does not read the new column.
+
+Env vars needed (Vercel, sandbox first):
+`NEXT_PUBLIC_PADDLE_CLIENT_TOKEN`, `NEXT_PUBLIC_PADDLE_ENV`
+(`sandbox`), `NEXT_PUBLIC_PADDLE_PRICE_PRO`,
+`NEXT_PUBLIC_PADDLE_PRICE_BUSINESS`, `PADDLE_API_KEY`,
+`PADDLE_WEBHOOK_SECRET`. Webhook destination:
+`https://ledgercore-ai.vercel.app/api/paddle/webhook`, events
+`subscription.created`, `subscription.updated`,
+`subscription.canceled`, `transaction.completed`,
+`transaction.payment_failed`.
+
+Status — PASSED (code), BLOCKED (no account/keys): no Paddle
+account, keys or price IDs exist yet. No sandbox test checkout and
+no webhook delivery has run — NOT TESTED. Next steps, in order:
+Paddle account approval → sandbox products/prices → sandbox keys
+and webhook destination → Vercel env vars → redeploy → sandbox
+checkout with card 4242 4242 4242 4242 → confirm the webhook
+records the subscription in Supabase. Stripe code is unchanged and
+stays test-only; nothing was deleted.
