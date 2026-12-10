@@ -23,11 +23,11 @@ export default function BillingPage() {
     if (params.get("checkout") === "success") {
       if (params.get("provider") === "paddle") {
         setNotice(
-          "Payment completed — Paddle is confirming the subscription. Your plan updates once the Paddle webhook records it (usually within a minute); refresh this page to see it. The success page alone does not unlock a plan."
+          "Payment completed — Paddle is confirming the subscription. Your plan updates once the Paddle webhook records it (usually within a minute); this page re-checks automatically. The success page alone does not unlock a plan."
         );
       } else {
         setNotice(
-          "Payment completed — Stripe is confirming the subscription. Your plan updates once the Stripe webhook records it (usually within a minute); refresh this page to see it."
+          "Payment completed — Stripe is confirming the subscription. Your plan updates once the Stripe webhook records it (usually within a minute); this page re-checks automatically."
         );
       }
     } else if (params.get("checkout") === "cancelled") {
@@ -68,27 +68,69 @@ export default function BillingPage() {
     }
     // Prefer persistent server usage when signed in; fall back to the
     // local counters and label them as local (demo) below.
-    void fetch("/api/usage")
-      .then((r) => r.json())
-      .then((data: { source?: string; usage?: Record<string, { used?: number } | null> }) => {
-        if (data.source === "supabase" && data.usage) {
-          setUsageSource("supabase");
-          setAiUsed(Number(data.usage.aiRequests?.used ?? 0));
-          setDocsUsed(Number(data.usage.documents?.used ?? 0));
-          setWorkflowsUsed(Number(data.usage.workflows?.used ?? 0));
-          return;
-        }
-        setUsageSource("local");
-        setAiUsed(getUsage("aiRequests"));
-        setDocsUsed(getUsage("documents"));
-        setWorkflowsUsed(getUsage("workflows"));
-      })
-      .catch(() => {
-        setUsageSource("local");
-        setAiUsed(getUsage("aiRequests"));
-        setDocsUsed(getUsage("documents"));
-        setWorkflowsUsed(getUsage("workflows"));
-      });
+    // The server plan comes from the Paddle/Stripe webhook-recorded
+    // subscription (lib/usage-server.ts planForUser), so a completed
+    // checkout updates this page once the webhook has landed. The
+    // success page itself never unlocks a plan — only this server
+    // read does. The plan name is e.g. "Pro"/"Business"/"Free".
+    const syncServerPlan = (planName: unknown) => {
+      const name = typeof planName === "string" ? planName.toLowerCase() : "";
+      const serverPlanId =
+        name === "pro"
+          ? "PRO"
+          : name === "business"
+            ? "BUSINESS"
+            : name === "free"
+              ? "FREE"
+              : null;
+      if (serverPlanId) {
+        setPlanId(serverPlanId);
+        setPlan(serverPlanId);
+      }
+    };
+    const fetchUsage = () =>
+      fetch("/api/usage")
+        .then((r) => r.json())
+        .then(
+          (data: {
+            source?: string;
+            usage?: Record<string, { used?: number; plan?: string } | null>;
+          }) => {
+            if (data.source === "supabase" && data.usage) {
+              setUsageSource("supabase");
+              setAiUsed(Number(data.usage.aiRequests?.used ?? 0));
+              setDocsUsed(Number(data.usage.documents?.used ?? 0));
+              setWorkflowsUsed(
+                Number(data.usage.workflows?.used ?? 0)
+              );
+              syncServerPlan(data.usage.aiRequests?.plan);
+              return;
+            }
+            setUsageSource("local");
+            setAiUsed(getUsage("aiRequests"));
+            setDocsUsed(getUsage("documents"));
+            setWorkflowsUsed(getUsage("workflows"));
+          }
+        )
+        .catch(() => {
+          setUsageSource("local");
+          setAiUsed(getUsage("aiRequests"));
+          setDocsUsed(getUsage("documents"));
+          setWorkflowsUsed(getUsage("workflows"));
+        });
+    void fetchUsage();
+    // After a successful checkout the redirect lands back here and the
+    // mount fetch above runs immediately, but the webhook may still be
+    // in flight. Re-read the server plan once after a delay so the
+    // page shows the new plan without a manual refresh — still only
+    // from the server, never from the success page itself.
+    let delayedRefresh: ReturnType<typeof setTimeout> | undefined;
+    if (params.get("checkout") === "success") {
+      delayedRefresh = setTimeout(() => void fetchUsage(), 15000);
+    }
+    return () => {
+      if (delayedRefresh) clearTimeout(delayedRefresh);
+    };
   }, []);
 
   const currentPlan = getPlanConfig(planId);
