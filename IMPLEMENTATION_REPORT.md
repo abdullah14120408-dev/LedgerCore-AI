@@ -426,3 +426,37 @@ and webhook destination → Vercel env vars → redeploy → sandbox
 checkout with card 4242 4242 4242 4242 → confirm the webhook
 records the subscription in Supabase. Stripe code is unchanged and
 stays test-only; nothing was deleted.
+
+## 14. Billing redirect bug fix — 2026-12-10
+
+Bug: a signed-in user could load `/` and `/profile` but `/billing`
+(and `/finance`, `/accounting`, `/economics`, `/documents`, `/reports`,
+`/automation`, `/admin`) always redirected to `/auth/login`. Root
+cause: `middleware.ts` required a cookie whose name starts with
+`sb-`, but `lib/supabase.ts` used the plain `createClient` from
+`@supabase/supabase-js`, which stores the session in localStorage,
+so no auth cookie ever existed.
+
+Fix:
+- `lib/supabase.ts` now uses `createBrowserClient` from
+  `@supabase/ssr`, which stores the session in `sb-` cookies. Same
+  exports (`supabase`, `isSupabaseConfigured`) and same
+  null-when-unconfigured behaviour.
+- `middleware.ts` now verifies the session properly with
+  `createServerClient` + `auth.getUser()` instead of only checking
+  a cookie-name prefix. A forged or stale `sb-` cookie no longer
+  passes, and a valid session is no longer rejected. Demo mode
+  (no Supabase env vars) still allows through; protected paths and
+  matcher unchanged.
+- No other session reader needed a change: login, register, reset,
+  update-password and profile all use `supabase.auth.*`, which work
+  identically on the ssr browser client; `app/layout.tsx` only reads
+  `isSupabaseConfigured`.
+
+Verification: `npm test` 29/29 PASSED, `npm run build` PASSED.
+Local production server: demo mode `/billing` 200; with Supabase
+env set, unauthenticated `/billing` and `/finance` 307 to
+`/auth/login`, and a fake `sb-` cookie is still rejected (307).
+A real signed-in session end-to-end test was NOT done here — no
+Supabase keys exist locally and no test login was invented; verify
+on the live site after deploy by signing in and opening `/billing`.

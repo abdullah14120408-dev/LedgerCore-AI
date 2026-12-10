@@ -1,11 +1,16 @@
+import { createServerClient } from "@supabase/ssr";
 import { NextRequest, NextResponse } from "next/server";
 
 // ---------------------------------------------------------------------------
 // Auth gate for the protected workspaces.
-// - If NEXT_PUBLIC_SUPABASE_URL is set, Supabase is considered configured
-//   and a Supabase auth cookie (any cookie whose name starts with "sb-")
-//   is required for the protected paths below. Without one, the user is
-//   redirected to /auth/login.
+// - If NEXT_PUBLIC_SUPABASE_URL / NEXT_PUBLIC_SUPABASE_ANON_KEY are set,
+//   Supabase is considered configured and the session is verified
+//   properly: auth.getUser() validates the sb- cookie against Supabase
+//   Auth. Without a valid session the user is redirected to /auth/login.
+//   Merely checking that a cookie name starts with "sb-" is NOT enough:
+//   a stale or forged cookie would pass that check, and (before the
+//   browser client fix) a real signed-in session stored only in
+//   localStorage would fail it.
 // - If Supabase is NOT configured, the app runs in demo mode and every
 //   request is allowed through. This is honest demo behaviour, not real
 //   security: without an auth provider there is nothing to check against.
@@ -22,20 +27,44 @@ const PROTECTED_PATHS = [
   "/admin",
 ];
 
-export function middleware(request: NextRequest) {
+export async function middleware(request: NextRequest) {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  if (!supabaseUrl) {
+  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!supabaseUrl || !supabaseAnonKey) {
     // Demo mode: Supabase not configured, allow through.
     return NextResponse.next();
   }
-  const hasAuthCookie = request.cookies
-    .getAll()
-    .some((cookie) => cookie.name.startsWith("sb-"));
-  if (!hasAuthCookie) {
+
+  let supabaseResponse = NextResponse.next({ request });
+  const supabase = createServerClient(supabaseUrl, supabaseAnonKey, {
+    cookies: {
+      getAll() {
+        return request.cookies.getAll();
+      },
+      setAll(cookiesToSet) {
+        cookiesToSet.forEach(({ name, value }) =>
+          request.cookies.set(name, value)
+        );
+        supabaseResponse = NextResponse.next({ request });
+        cookiesToSet.forEach(({ name, value, options }) =>
+          supabaseResponse.cookies.set(name, value, options)
+        );
+      },
+    },
+  });
+
+  // getUser() validates the session token with Supabase Auth; a missing,
+  // expired or invalid token returns no user. Never trust the cookie
+  // name alone.
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
     const loginUrl = new URL("/auth/login", request.url);
     return NextResponse.redirect(loginUrl);
   }
-  return NextResponse.next();
+  return supabaseResponse;
 }
 
 export const config = {
