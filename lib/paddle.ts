@@ -1,4 +1,14 @@
-// LedgerCore AI — Paddle (Merchant of Record) server helper.
+// Env values pasted into Vercel can silently carry trailing whitespace
+// (or a literal "\n" two-character sequence) that String.trim() does
+// not remove. Paddle then receives a price ID / token that looks right
+// but does not match anything in its dashboard, and the checkout
+// overlay fails with only the generic "Something went wrong" error.
+// Strip both real whitespace and literal backslash-n / backslash-r.
+function cleanEnv(value: string | undefined): string | null {
+  if (!value) return null;
+  const cleaned = value.replace(/\\[nr]/g, "").trim();
+  return cleaned.length > 0 ? cleaned : null;
+}
 // Paddle is the LIVE payment route: Stripe is not available to
 // Pakistan-based sellers, so Paddle (Merchant of Record) sells the
 // subscription, handles tax/VAT, and pays out to the seller.
@@ -19,7 +29,7 @@ export function paddleEnv(): PaddleEnv {
 }
 
 export function getPaddle(): Paddle | null {
-  const key = process.env.PADDLE_API_KEY;
+  const key = cleanEnv(process.env.PADDLE_API_KEY);
   if (!key) return null;
   return new Paddle(key, {
     environment:
@@ -29,26 +39,26 @@ export function getPaddle(): Paddle | null {
   });
 }
 
-export const isPaddleConfigured = Boolean(process.env.PADDLE_API_KEY);
+export const isPaddleConfigured = cleanEnv(process.env.PADDLE_API_KEY) !== null;
 
 /** Browser-safe client-side token for Paddle.js, or null. */
 export function getPaddleClientToken(): string | null {
-  return process.env.NEXT_PUBLIC_PADDLE_CLIENT_TOKEN ?? null;
+  return cleanEnv(process.env.NEXT_PUBLIC_PADDLE_CLIENT_TOKEN);
 }
 
 export function paddlePriceIdForPlan(planId: string): string | null {
   if (planId === "PRO")
-    return process.env.NEXT_PUBLIC_PADDLE_PRICE_PRO ?? null;
+    return cleanEnv(process.env.NEXT_PUBLIC_PADDLE_PRICE_PRO);
   if (planId === "BUSINESS")
-    return process.env.NEXT_PUBLIC_PADDLE_PRICE_BUSINESS ?? null;
+    return cleanEnv(process.env.NEXT_PUBLIC_PADDLE_PRICE_BUSINESS);
   return null;
 }
 
 /** Reverse lookup: a Paddle price ID back to a plan, or null. */
 export function planIdForPaddlePrice(priceId: string): string | null {
-  if (priceId && priceId === process.env.NEXT_PUBLIC_PADDLE_PRICE_PRO)
+  if (priceId && priceId === cleanEnv(process.env.NEXT_PUBLIC_PADDLE_PRICE_PRO))
     return "PRO";
-  if (priceId && priceId === process.env.NEXT_PUBLIC_PADDLE_PRICE_BUSINESS)
+  if (priceId && priceId === cleanEnv(process.env.NEXT_PUBLIC_PADDLE_PRICE_BUSINESS))
     return "BUSINESS";
   return null;
 }

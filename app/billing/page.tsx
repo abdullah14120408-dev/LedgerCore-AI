@@ -42,7 +42,24 @@ export default function BillingPage() {
         process.env.NEXT_PUBLIC_PADDLE_ENV === "production"
           ? "production"
           : "sandbox";
-      void initializePaddle({ environment: env, token })
+      // eventCallback surfaces Paddle's real checkout error (code/detail)
+      // instead of only the overlay's generic "Something went wrong".
+      // Without it, a failed checkout leaves no diagnosable message.
+      void initializePaddle({
+        environment: env,
+        token,
+        eventCallback: (event) => {
+          if (event.name === "checkout.error") {
+            const detail =
+              (event as { detail?: string }).detail ??
+              (event as { code?: string }).code ??
+              "unknown error";
+            setNotice(
+              `Paddle checkout failed (${detail}). No payment was processed — please try again or contact support.`
+            );
+          }
+        },
+      })
         .then((p) => {
           setPaddle(p ?? null);
           setPaddleReady(Boolean(p));
@@ -119,11 +136,20 @@ export default function BillingPage() {
         );
         return;
       }
+      // Paddle's CheckoutCustomerEmail type requires a real email string.
+      // Passing customer: { email: "" } when the session email is missing
+      // sends an invalid email to Paddle, which fails the checkout with
+      // only the generic "Something went wrong" overlay. Omit the
+      // customer object entirely when there is no email — Paddle then
+      // collects the email in the checkout form itself.
+      const email = (data.customerEmail ?? "").trim();
       paddle.Checkout.open({
         items: [{ priceId: data.priceId, quantity: 1 }],
-        customer: { email: data.customerEmail ?? "" },
+        ...(email ? { customer: { email } } : {}),
         customData: data.customData ?? { userId: "", planId },
-        settings: { successUrl: data.successUrl },
+        ...(data.successUrl
+          ? { settings: { successUrl: data.successUrl } }
+          : {}),
       });
     } catch {
       setNotice("Checkout could not be started. Please try again.");

@@ -460,3 +460,47 @@ env set, unauthenticated `/billing` and `/finance` 307 to
 A real signed-in session end-to-end test was NOT done here — no
 Supabase keys exist locally and no test login was invented; verify
 on the live site after deploy by signing in and opening `/billing`.
+
+## 15. Paddle sandbox checkout failure — 2026-12-10 (fix, NOT yet live-tested)
+
+Symptom (live, 5 attempts): Paddle.js initialises, /billing buttons
+enable, but clicking Pro or Business opens the overlay and Paddle
+shows only "Something went wrong. Please try again later." No card
+form ever appears; no payment is made; plan stays Free.
+
+Ruled out by live verification: domain approval (ledgercore-ai.vercel.app
+shows "Checkout approved" in Paddle sandbox), products/prices Active,
+client token test_ (len 32), env sandbox, and Vercel price IDs matching
+the sandbox products character-for-character.
+
+What the code got wrong:
+- `app/billing/page.tsx` passed `customer: { email: "" }` whenever the
+  session email was missing. Paddle's CheckoutCustomerEmail type
+  requires a real email string; an empty string is invalid and fails
+  the checkout with only the generic overlay error. The fix omits the
+  customer object entirely when the email is blank, so Paddle collects
+  the email in the checkout form. NOTE: the profile page showing Email
+  "—" is NOT evidence the server email is empty — it reads localStorage
+  `lc.profile` (default email ""), while the checkout route reads the
+  real email from Supabase `auth.getUser()`. The empty-email path is a
+  defensive fix, not a proven cause.
+- `lib/paddle.ts` now strips trailing whitespace and literal "\n"/"\r"
+  sequences from every Paddle env value (cleanEnv). A price ID or token
+  that looks right but carries invisible trailing characters silently
+  fails Paddle lookups — a documented failure mode — and `trim()` alone
+  does not remove a literal backslash-n.
+- `app/billing/page.tsx` now passes an `eventCallback` to
+  `initializePaddle` that surfaces `checkout.error` code/detail in the
+  page notice, so the next failure shows Paddle's real error instead of
+  only the generic overlay message. `settings.successUrl` is now only
+  sent when present.
+
+Verification: `npm test` 29/29 PASSED, `npm run build` PASSED.
+NOT live-tested yet: no signed-in browser session exists locally.
+After deploy, sign in live and click Pro — if it still fails, read the
+notice (checkout.error detail) and check the Paddle sandbox dashboard
+setting NOT yet confirmed in this codebase: Checkout → Checkout
+configuration → Default payment link. Paddle's own docs list a missing
+default payment link as a cause of "Something went wrong" and say
+Paddle refuses every transaction until it is set; domain approval alone
+does not cover it.
