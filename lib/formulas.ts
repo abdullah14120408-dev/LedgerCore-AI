@@ -23,8 +23,9 @@ export function calculateEmi(principal: number, annualRatePercent: number, month
   if (annualRatePercent < 0) throw new Error("Interest rate cannot be negative.");
   const r = annualRatePercent / 12 / 100;
   const emi = r === 0 ? principal / months : (principal * r * Math.pow(1 + r, months)) / (Math.pow(1 + r, months) - 1);
-  const totalPayment = emi * months;
-  return { emi: round2(emi), monthlyRate: r, totalPayment: round2(totalPayment), totalInterest: round2(totalPayment - principal) };
+  const emiRounded = round2(emi);
+  const totalPayment = emiRounded * months;
+  return { emi: emiRounded, monthlyRate: r, totalPayment: round2(totalPayment), totalInterest: round2(totalPayment - principal) };
 }
 export type DepreciationRow = { year: number; depreciation: number; bookValue: number };
 export function straightLineDepreciation(cost: number, salvageValue: number, lifeYears: number): DepreciationRow[] {
