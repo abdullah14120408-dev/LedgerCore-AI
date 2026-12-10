@@ -36,6 +36,17 @@ export default function RegisterPage() {
     }
   }
 
+  async function onGoogle() {
+    if (!supabase) return;
+    setError(null);
+    setMessage(null);
+    const { error: oauthError } = await supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: { redirectTo: `${window.location.origin}/auth/callback` },
+    });
+    if (oauthError) setError(oauthError.message);
+  }
+
   if (!supabase) {
     return (
       <div className="mx-auto max-w-md space-y-4 rounded-2xl border border-slate-200 bg-white p-6">
@@ -105,6 +116,21 @@ export default function RegisterPage() {
           {loading ? "Creating account…" : "Create account"}
         </button>
       </form>
+      <div className="mt-4">
+        <button
+          type="button"
+          onClick={() => void onGoogle()}
+          className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-semibold text-slate-800 hover:bg-slate-50"
+        >
+          Continue with Google
+        </button>
+        <p className="mt-2 text-xs text-slate-500">
+          Google sign-in works only after the Google provider is enabled in
+          the Supabase dashboard (Authentication → Providers → Google).
+          Until then Supabase returns an error here — no Google credentials
+          are stored in this app.
+        </p>
+      </div>
       <p className="mt-4 text-sm text-slate-600">
         Already have an account?{" "}
         <a href="/auth/login" className="font-medium underline">

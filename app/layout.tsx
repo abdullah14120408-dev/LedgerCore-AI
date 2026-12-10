@@ -36,6 +36,8 @@ const NAV: { section: string; items: { href: string; label: string }[] }[] = [
   {
     section: "Account",
     items: [
+      { href: "/auth/login", label: "Log in" },
+      { href: "/auth/register", label: "Register" },
       { href: "/integrations", label: "Integrations" },
       { href: "/settings", label: "Settings" },
       { href: "/billing", label: "Subscription and Billing" },
@@ -142,8 +144,24 @@ export default function RootLayout({
               {children}
             </main>
             <footer className="border-t border-slate-200 px-4 py-4 text-center text-xs text-slate-400 md:px-8">
-              LedgerCore AI — your data stays yours. Demo mode stores data
-              locally in your browser until Supabase is configured.
+              {isSupabaseConfigured ? (
+                <>
+                  LedgerCore AI — your data stays yours. Supabase is
+                  configured: your data is stored in your Supabase project.
+                </>
+              ) : (
+                <>
+                  LedgerCore AI — your data stays yours. Demo mode stores
+                  data locally in your browser until Supabase is configured.
+                </>
+              )}{" "}
+              <a href="/terms" className="underline">
+                Terms
+              </a>{" "}
+              ·{" "}
+              <a href="/privacy" className="underline">
+                Privacy
+              </a>
             </footer>
           </div>
         </div>

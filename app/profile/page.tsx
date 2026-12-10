@@ -26,6 +26,36 @@ export default function ProfilePage() {
   const [reportCount, setReportCount] = useState(0);
   const [loggingOut, setLoggingOut] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  async function onDeleteAccount() {
+    if (!confirmDelete) {
+      setConfirmDelete(true);
+      return;
+    }
+    setDeleting(true);
+    setDeleteError(null);
+    try {
+      const res = await fetch("/api/account/delete", { method: "DELETE" });
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setDeleteError(data.error ?? "Deletion failed. Please try again.");
+        setDeleting(false);
+        return;
+      }
+      try {
+        localStorage.clear();
+      } catch {
+        // Continue to the register page anyway.
+      }
+      router.push("/auth/register");
+    } catch {
+      setDeleteError("Deletion failed. Please try again.");
+      setDeleting(false);
+    }
+  }
 
   useEffect(() => {
     setProfile(getProfile());
@@ -111,6 +141,34 @@ export default function ProfilePage() {
           <p className="text-2xl font-bold">{reportCount}</p>
           <p className="mt-1 text-sm text-slate-500">Reports</p>
         </div>
+      </section>
+
+      <section className="rounded-2xl border border-red-200 bg-red-50 p-6">
+        <h2 className="font-semibold text-red-800">Delete my data</h2>
+        <p className="mt-1 text-sm text-red-700">
+          This deletes your calculations, documents, reports and activity
+          from the database, your files from Supabase Storage, and your
+          account itself. It cannot be undone. Stripe keeps its own payment
+          records; cancel a subscription first in the Stripe portal on the
+          Billing page.
+        </p>
+        {deleteError && (
+          <p className="mt-3 rounded-xl bg-white p-3 text-sm text-red-700">
+            {deleteError}
+          </p>
+        )}
+        <button
+          type="button"
+          onClick={() => void onDeleteAccount()}
+          disabled={deleting}
+          className="mt-4 rounded-xl bg-red-700 px-5 py-2 text-sm font-semibold text-white disabled:opacity-40"
+        >
+          {deleting
+            ? "Deleting…"
+            : confirmDelete
+              ? "Click again to confirm — delete everything"
+              : "Delete my data and account"}
+        </button>
       </section>
 
       <section className="rounded-2xl border border-slate-200 bg-white p-6">

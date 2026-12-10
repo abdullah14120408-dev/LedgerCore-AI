@@ -11,24 +11,100 @@ export default function BillingPage() {
   const [docsUsed, setDocsUsed] = useState(0);
   const [workflowsUsed, setWorkflowsUsed] = useState(0);
   const [notice, setNotice] = useState<string | null>(null);
+  const [usageSource, setUsageSource] = useState<"supabase" | "local">("local");
+  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     setPlanId(getPlan());
-    setAiUsed(getUsage("aiRequests"));
-    setDocsUsed(getUsage("documents"));
-    setWorkflowsUsed(getUsage("workflows"));
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("checkout") === "success") {
+      setNotice(
+        "Payment completed — Stripe is confirming the subscription. Your plan updates once the Stripe webhook records it (usually within a minute); refresh this page to see it."
+      );
+    } else if (params.get("checkout") === "cancelled") {
+      setNotice("Checkout was cancelled — no payment was processed.");
+    }
+    // Prefer persistent server usage when signed in; fall back to the
+    // local counters and label them as local (demo) below.
+    void fetch("/api/usage")
+      .then((r) => r.json())
+      .then((data: { source?: string; usage?: Record<string, { used?: number } | null> }) => {
+        if (data.source === "supabase" && data.usage) {
+          setUsageSource("supabase");
+          setAiUsed(Number(data.usage.aiRequests?.used ?? 0));
+          setDocsUsed(Number(data.usage.documents?.used ?? 0));
+          setWorkflowsUsed(Number(data.usage.workflows?.used ?? 0));
+          return;
+        }
+        setUsageSource("local");
+        setAiUsed(getUsage("aiRequests"));
+        setDocsUsed(getUsage("documents"));
+        setWorkflowsUsed(getUsage("workflows"));
+      })
+      .catch(() => {
+        setUsageSource("local");
+        setAiUsed(getUsage("aiRequests"));
+        setDocsUsed(getUsage("documents"));
+        setWorkflowsUsed(getUsage("workflows"));
+      });
   }, []);
 
   const currentPlan = getPlanConfig(planId);
   const plans: Plan[] = Object.values(PLANS);
 
   function selectPlan(plan: Plan) {
-    setPlan(plan.id);
-    setPlanId(plan.id);
-    logActivity(`Plan changed to ${plan.name} (local selection — no payment processed)`);
-    setNotice(
-      `Plan set to ${plan.name}. This is a local plan selection only — Stripe checkout is NOT wired up and no payment was processed.`
-    );
+    // FREE needs no payment; paid plans go through Stripe Checkout.
+    if (plan.id === "FREE") {
+      setPlan(plan.id);
+      setPlanId(plan.id);
+      logActivity(`Plan changed to ${plan.name} (local selection — no payment processed)`);
+      setNotice(`Plan set to ${plan.name}.`);
+      return;
+    }
+    void checkout(plan.id);
+  }
+
+  async function checkout(planId: string) {
+    setBusy(true);
+    setNotice(null);
+    try {
+      const res = await fetch("/api/stripe/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ planId }),
+      });
+      const data = (await res.json()) as { url?: string; error?: string };
+      if (!res.ok || !data.url) {
+        setNotice(
+          data.error ??
+            "Checkout could not be started. Stripe is not configured — no payment was processed."
+        );
+        return;
+      }
+      window.location.href = data.url;
+    } catch {
+      setNotice("Checkout could not be started. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function openPortal() {
+    setBusy(true);
+    setNotice(null);
+    try {
+      const res = await fetch("/api/stripe/portal", { method: "POST" });
+      const data = (await res.json()) as { url?: string; error?: string };
+      if (!res.ok || !data.url) {
+        setNotice(data.error ?? "The billing portal is not available.");
+        return;
+      }
+      window.location.href = data.url;
+    } catch {
+      setNotice("The billing portal could not be opened. Please try again.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   function priceLabel(plan: Plan): string {
@@ -44,10 +120,19 @@ export default function BillingPage() {
       <header>
         <h1 className="text-3xl font-bold">Subscription and Billing</h1>
         <p className="mt-1 text-slate-600">
-          Choose a plan below. Selecting a plan only records your choice
-          locally — Stripe checkout is NOT wired up and no payment is
+          Paid plans are charged through Stripe Checkout (test mode until
+          live keys are set). FREE needs no payment. If Stripe is not
+          configured, checkout returns an honest error and no payment is
           processed.
         </p>
+        <button
+          type="button"
+          onClick={() => void openPortal()}
+          disabled={busy}
+          className="mt-3 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 disabled:opacity-40"
+        >
+          Manage subscription in Stripe portal
+        </button>
       </header>
 
       {notice && (
@@ -58,6 +143,11 @@ export default function BillingPage() {
 
       <section className="rounded-2xl border border-slate-200 bg-white p-6">
         <h2 className="font-semibold">Usage this month</h2>
+        <p className="mt-1 text-xs text-slate-500">
+          {usageSource === "supabase"
+            ? "Counts from Supabase (persistent, enforced server-side)."
+            : "Counts from this browser only (local demo fallback — not server-enforced). Sign in to use persistent counts."}
+        </p>
         <ul className="mt-3 space-y-2 text-sm text-slate-600">
           <li>
             AI requests: {aiUsed} / {currentPlan.limits.aiRequestsPerMonth}
@@ -111,10 +201,14 @@ export default function BillingPage() {
               <button
                 type="button"
                 onClick={() => selectPlan(plan)}
-                disabled={isCurrent}
+                disabled={isCurrent || busy}
                 className="mt-5 w-full rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-40"
               >
-                {isCurrent ? "Current plan" : `Select ${plan.name}`}
+                {isCurrent
+                  ? "Current plan"
+                  : plan.id === "FREE"
+                    ? "Select Free"
+                    : `Subscribe to ${plan.name} with Stripe`}
               </button>
             </div>
           );

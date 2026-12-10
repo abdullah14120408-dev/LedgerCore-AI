@@ -28,19 +28,38 @@ extended into a full SaaS shell with 23 tools across three workspaces.
 - **AI Assistant** — central engine in `lib/ai-engine.ts`. Deterministic
   analysis first; an LLM is used only when `OPENAI_API_KEY` is set
   server-side. Without it the assistant says so and answers
-  rule-based from your data.
+  rule-based from your data. AI requests are counted against the plan
+  in Supabase `usage_records` when signed in.
 - **Documents** — drag-and-drop upload (PDF, JPG, PNG, WEBP, DOC, DOCX,
-  XLS, XLSX, CSV; max 10 MB per file), CSV parsing in the browser.
-  PDF/image text extraction (OCR) is **BLOCKED** without a server OCR key
-  — the app says so instead of pretending.
+  XLS, XLSX, CSV; max 10 MB per file). XLSX/XLS and DOCX are parsed
+  server-side (`/api/documents/parse`, libraries `xlsx` and `mammoth`);
+  CSV is parsed in the browser. Signed-in uploads are also stored in
+  the private Supabase Storage bucket `documents` (create it first).
+  PDF/image text extraction (OCR) is **BLOCKED** without a server OCR
+  provider — the app says so instead of pretending.
 - **Automation Center** — workflows (document → extraction → KPI →
   report; invoice → extraction → validation → review) with human
   approval before the final step.
+- **Auth** — Supabase Auth: email/password sign-up, log-in, password
+  reset (via `/auth/reset` → `/auth/update-password`), email
+  confirmation (sent by Supabase when enabled in its dashboard), and a
+  Google sign-in button (works only after Google is enabled in the
+  Supabase dashboard, Authentication → Providers → Google). Short URLs
+  `/login` and `/register` redirect to `/auth/login` and `/auth/register`.
 - **SaaS** — FREE / PRO / BUSINESS plans in `config/plans.ts`, usage
-  limits enforced in `lib/usage.ts`, billing architecture (Stripe
-  checkout is **not** wired up — no payment is processed), organisation
-  roles (Individual, Org Owner, Admin, Team Member), settings, admin
-  overview, integrations page (all honestly "Not connected").
+  limits enforced in `lib/usage.ts` (local) and `lib/usage-server.ts`
+  (Supabase `usage_records`, enforced in `/api/assistant`). Stripe
+  Checkout, webhook and customer portal are wired in test mode
+  (`/api/stripe/*`) but do nothing until Stripe test keys and price IDs
+  are set — without them they return an honest error and no payment is
+  processed. Organisation roles (Individual, Org Owner, Admin, Team
+  Member), settings, admin overview, integrations page (all honestly
+  "Not connected").
+- **Security & legal** — security headers in `next.config.ts`,
+  `/terms` and `/privacy` pages, and account/data deletion from the
+  User Profile page (deletes the user's database rows, Storage files
+  and auth account). The footer shows the real Supabase status instead
+  of a static demo-mode line.
 
 ## Run it locally
 
@@ -61,17 +80,27 @@ LLM answers.
 | `NEXT_PUBLIC_SUPABASE_URL` | Optional | Supabase project URL |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Optional | Supabase anon key (browser-safe) |
 | `SUPABASE_SERVICE_ROLE_KEY` | Optional | **Server only. Never in the browser, never committed.** |
-| `OPENAI_API_KEY` | Optional | Server only. Without it the assistant is rule-based and says so. |
-| `STRIPE_SECRET_KEY`, `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` | Optional | Checkout is not wired up yet; do not expect payments. |
+| `OPENAI_API_KEY` | Optional | Server only. Without it the assistant is rule-based and says so. No LLM call is ever made without it. |
+| `STRIPE_SECRET_KEY`, `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` | Optional | Test-mode keys. Checkout/webhook/portal are wired but return an honest error until these are set. |
+| `STRIPE_WEBHOOK_SECRET` | Optional | From the Stripe webhook endpoint (test mode). Required for the webhook to accept events. |
+| `STRIPE_PRICE_PRO`, `STRIPE_PRICE_BUSINESS` | Optional | Price IDs for the PRO ($19) and BUSINESS ($49) plans, created in the Stripe dashboard (test mode). |
+| `OCR_PROVIDER`, `OCR_API_KEY` | Optional | Server only. No OCR provider is chosen yet — until one is, PDF/image extraction stays BLOCKED. |
+
+Email confirmation and password-reset delivery are configured in the
+Supabase dashboard (Authentication → Email Templates, and SMTP under
+Providers → Email), not with an app key. Google sign-in is enabled in
+the Supabase dashboard (Authentication → Providers → Google).
 
 `.env.local` is git-ignored. Never commit secrets.
 
 ## Database
 
-Apply `supabase/schema.sql` in the Supabase SQL editor. It creates 20
+Apply `supabase/schema.sql` in the Supabase SQL editor. It creates 21
 tables (profiles, organizations, documents, ai_jobs, reports,
 subscriptions, usage_records, …) with relationships, indexes and
-row-level security. See `IMPLEMENTATION_REPORT.md` for the full structure.
+row-level security. Also create a private Storage bucket named
+`documents` (Storage → New bucket) before file uploads will succeed.
+See `IMPLEMENTATION_REPORT.md` for the full structure.
 
 ## GitHub
 
@@ -97,11 +126,25 @@ git push -u origin main
 
 ## Honest limitations
 
-- No live deployment, no Stripe payments, no email delivery and no OCR
-  are wired up in this starter. Each of those needs credentials and is
-  marked BLOCKED / NOT TESTED in `IMPLEMENTATION_REPORT.md`.
+- Stripe is wired in test mode only and is **not configured**: no Stripe
+  keys or price IDs have been supplied, so checkout returns an honest
+  error and no payment is processed. The webhook has never received a
+  real Stripe event — that is **NOT TESTED** until test-mode keys, a
+  webhook endpoint and a test checkout are run.
+- No OCR provider is chosen and no OCR key exists; PDF/image extraction
+  is **BLOCKED**. Server XLSX/DOCX parsing works (verified 2026-12-10).
+- Email delivery depends on Supabase Auth settings in the dashboard;
+  no app email provider is wired up.
 - Auth works only when Supabase is configured; otherwise the app runs
   in demo mode and protected routes are not enforced server-side.
-- The assistant's in-memory API rate limit is not persistent.
+- Google sign-in needs the Google provider enabled in the Supabase
+  dashboard; until then the button returns Supabase's error.
+- The assistant's per-minute rate limit is in-memory and resets on
+  restart (the monthly plan limit is persistent in Supabase).
+- No Content-Security-Policy header is set yet (see
+  `IMPLEMENTATION_REPORT.md` §13).
+- RLS isolation has not been tested live with two users; run that test
+  before any real-customer use.
 - See `IMPLEMENTATION_REPORT.md` for the full audit, test results and
-  remaining tasks.
+  remaining tasks. This is still a working starter, **not
+  production-ready**.

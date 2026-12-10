@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { answerFromData, type EngineContext } from "../../../lib/ai-engine";
+import { getServerUsage, incrementServerUsage } from "../../../lib/usage-server";
 
 // ---------------------------------------------------------------------------
 // Usage limiting here is IN-MEMORY ONLY: a simple per-minute counter that
@@ -94,6 +95,28 @@ export async function POST(req: Request) {
     );
   }
   const context = parseContext(body.context);
+
+  // Persistent plan enforcement: when a signed-in user has Supabase
+  // usage records, the monthly AI-request limit is enforced here. In
+  // demo mode (no user / no Supabase) this check is skipped and only
+  // the in-memory per-minute limit below applies.
+  const serverUsage = await getServerUsage("aiRequests");
+  if (serverUsage && !serverUsage.allowed) {
+    return NextResponse.json(
+      {
+        answer: `Monthly AI request limit reached for your plan (${serverUsage.plan}): ${serverUsage.used}/${serverUsage.limit} used. Upgrade your plan to continue.`,
+        sources: [],
+        usedLlm: false,
+        note: "Persistent usage limit enforced from Supabase.",
+      },
+      { status: 403 }
+    );
+  }
+  // Count this request against the persistent monthly limit (only when
+  // Supabase usage is active; a failed increment must not block the answer).
+  if (serverUsage) {
+    await incrementServerUsage("aiRequests").catch(() => undefined);
+  }
 
   const apiKey = process.env.OPENAI_API_KEY;
   if (apiKey) {

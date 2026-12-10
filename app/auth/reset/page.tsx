@@ -17,7 +17,11 @@ export default function ResetPage() {
     setLoading(true);
     const { error: resetError } = await supabase.auth.resetPasswordForEmail(
       email,
-      { redirectTo: `${window.location.origin}/auth/login` }
+      // The reset link returns to the page that sets the new password.
+      // Email delivery itself is configured in the Supabase dashboard
+      // (Authentication > Email Templates / SMTP); without it no email
+      // arrives and the link cannot be used.
+      { redirectTo: `${window.location.origin}/auth/update-password` }
     );
     setLoading(false);
     if (resetError) {

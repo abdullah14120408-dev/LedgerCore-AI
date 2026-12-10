@@ -165,6 +165,20 @@ export default function SettingsPage() {
         <p className="text-xs text-slate-400">
           Notification preferences are stored locally in this browser only.
         </p>
+        <p className="text-sm text-slate-600">
+          <a href="/terms" className="font-medium underline">
+            Terms of Service
+          </a>{" "}
+          ·{" "}
+          <a href="/privacy" className="font-medium underline">
+            Privacy Policy
+          </a>{" "}
+          · Delete your account and data from the{" "}
+          <a href="/profile" className="font-medium underline">
+            User Profile
+          </a>{" "}
+          page.
+        </p>
       </section>
 
       <section className="rounded-2xl border border-red-200 bg-red-50 p-6">

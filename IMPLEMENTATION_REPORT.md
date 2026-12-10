@@ -17,7 +17,7 @@ app/            layout (sidebar shell) + Dashboard + 13 pages + API route
 components/     EmiCalculator, DepreciationCalculator (from finance-solver), ui.tsx
 lib/            formulas.ts, ai-engine.ts, store.ts, supabase.ts, usage.ts
 config/         plans.ts (FREE / PRO / BUSINESS)
-supabase/       schema.sql (20 tables, RLS)
+supabase/       schema.sql (21 tables, RLS)
 scripts/        test-formulas.mjs (29 unit tests)
 middleware.ts   Supabase-cookie gate when configured, demo mode otherwise
 ```
@@ -67,7 +67,7 @@ Created (30 source files, ~6,000 lines, excluding `package-lock.json`):
 | `config/plans.ts` | 20 | FREE / PRO / BUSINESS limits |
 | `components/ui.tsx` | 20 | Shared Card/Field/Result/ErrorBox |
 | `middleware.ts` | 55 | Auth gate (see §10) |
-| `supabase/schema.sql` | 412 | 20 tables, FKs, indexes, RLS |
+| `supabase/schema.sql` | 412 | 21 tables, FKs, indexes, RLS |
 | `scripts/test-formulas.mjs` | 73 | 29 unit tests |
 | `.env.local.example` | — | All env vars documented |
 
@@ -80,7 +80,7 @@ unchanged from finance-solver.
 
 ## 4. Database structure
 
-`supabase/schema.sql` — 20 tables, all with primary keys, foreign keys,
+`supabase/schema.sql` — 21 tables, all with primary keys, foreign keys,
 indexes, `ALTER TABLE … ENABLE ROW LEVEL SECURITY`, and policies
 (authenticated users access only their own rows or their organisation's
 rows; `is_org_member` helper; service role bypasses for server jobs):
@@ -210,7 +210,7 @@ be executed against a real database):
 | Check | Result |
 | --- | --- |
 | Secrets in code / committed | PASSED — none; `.env.local` git-ignored; service-role key documented server-only |
-| RLS policies in schema | PASSED (code) — own-row / org-member policies on all 20 tables; **NOT TESTED** live |
+| RLS policies in schema | PASSED (code) — own-row / org-member policies on all 21 tables; **NOT TESTED** live |
 | Middleware auth gate | PASSED (code) — cookie check when Supabase configured; demo mode explicitly allows through and is labelled as not real security |
 | Frontend trust | PASSED — no page trusts a frontend-supplied user/org ID for authorisation; server check is the gate |
 | Role-based access | PASSED (UI) — Admin page gates on role; roles are stored in profile, server enforcement depends on Supabase RLS |
@@ -240,20 +240,113 @@ be executed against a real database):
 - Supabase Storage is referenced in code comments only; document
   binaries are not uploaded anywhere in this starter.
 
-## 11. Remaining development tasks
+## 11. Remaining development tasks (updated 2026-12-10)
 
-1. Create a Supabase project, apply `supabase/schema.sql`, set env vars,
-   and test Auth + RLS live with two test users.
-2. Add an OpenAI key (server-side) and test the LLM path; add a
-   persistent usage counter (Supabase `usage_records`).
-3. Choose and wire an OCR provider for PDF/image extraction.
-4. Wire Stripe checkout (test mode first) and webhook handling for
-   subscription status; never store card data.
-5. Configure an email provider for verification/reset emails.
-6. Add server-side XLSX/DOCX parsing and chunked large-file processing.
+1. ~~Create a Supabase project, apply `supabase/schema.sql`, set env vars,
+   and test Auth + RLS live with two test users.~~ — DONE for the project
+   itself (live since 2026-12-09, 21 tables, RLS on). The live two-user
+   RLS isolation test is still NOT TESTED.
+2. Add an OpenAI key (server-side) and test the LLM path; the persistent
+   usage counter (Supabase `usage_records`) is now implemented and
+   enforced in `/api/assistant` — the LLM path itself is still NOT TESTED.
+3. Choose an OCR provider and implement its client in `lib/ocr.ts`
+   (currently BLOCKED by design — no provider or key supplied).
+4. ~~Wire Stripe checkout (test mode first) and webhook handling.~~ —
+   Code is wired (see §13); it is NOT TESTED live because no Stripe
+   test keys, price IDs or webhook endpoint have been supplied. Run a
+   test-mode checkout and a webhook delivery before any live key is used.
+5. Configure an email provider in the Supabase dashboard (SMTP) for
+   verification/reset delivery; the app-side reset flow is implemented.
+6. ~~Add server-side XLSX/DOCX parsing.~~ — DONE via `xlsx` + `mammoth`
+   (verified 2026-12-10). Chunked large-file processing is still not done.
 7. Add Playwright end-to-end tests for the 23 tools.
 8. Run a security scan and a live RLS isolation test before any
-   real-customer use.
+   real-customer use. Add a tested Content-Security-Policy.
+9. Enable Google sign-in in the Supabase dashboard (Authentication →
+   Providers → Google) and create the private Storage bucket
+   `documents`; both are dashboard steps, not code.
+10. Add a real contact email to the Privacy page before launch.
+
+## 13. Additions on 2026-12-10 (all missing SaaS features, one by one)
+
+Status per step. Nothing here claims a live key, payment or provider
+that has not been supplied.
+
+1. **Redirect pages — PASSED.** `app/login/page.tsx` and
+   `app/register/page.tsx` already existed and redirect to
+   `/auth/login` and `/auth/register`. Verified in the production
+   build: both return 307; `/auth/login`, `/auth/register`,
+   `/auth/reset`, `/auth/update-password`, `/terms`, `/privacy`,
+   `/billing`, `/documents` and `/` all return 200.
+2. **Auth — PASSED (code), BLOCKED (dashboard config).**
+   `/auth/login`, `/auth/register` and `/auth/reset` use Supabase Auth
+   correctly. Added: Google sign-in button on login and register
+   (`signInWithOAuth`, provider `google`, redirect to the new
+   `/auth/callback` route, which exchanges the code for a session);
+   a new `/auth/update-password` page; the reset flow now redirects to
+   it instead of straight to `/auth/login`. BLOCKED: Google sign-in
+   returns Supabase's error until Google is enabled in the Supabase
+   dashboard, and confirmation/reset emails arrive only if email
+   delivery is configured there. No Google client ID/secret is stored
+   in this app.
+3. **Stripe (test mode) — PASSED (code), BLOCKED (no keys).**
+   New dependencies: `stripe`, `@supabase/ssr`. New routes:
+   `POST /api/stripe/checkout` (signed-in user only, PRO/BUSINESS
+   only, price from `STRIPE_PRICE_PRO` / `STRIPE_PRICE_BUSINESS`),
+   `POST /api/stripe/webhook` (verifies `STRIPE_WEBHOOK_SECRET`
+   signature; `checkout.session.completed` records the subscription,
+   `customer.subscription.updated/deleted` updates status),
+   `POST /api/stripe/portal` (customer looked up from the stored
+   subscription via Stripe, never from a browser-supplied id).
+   The Billing page now calls checkout/portal and shows Stripe's
+   honest error when unconfigured. Verified live on the local server:
+   anonymous checkout → 401, webhook without keys → 503 with an honest
+   message. A real test-mode checkout/webhook delivery is NOT TESTED
+   (no keys supplied).
+4. **Persistent usage — PASSED (code), NOT TESTED (live).**
+   New `lib/usage-server.ts` and `GET/POST /api/usage`: counters in
+   Supabase `usage_records` (period `YYYY-MM`), plan taken from the
+   active subscription row, enforced in `/api/assistant` (403 when the
+   monthly AI limit is reached). Local counters in `lib/usage.ts`
+   remain as a labelled demo fallback. Verified: `GET /api/usage`
+   without a session returns `source: "local-fallback"`. Live
+   enforcement with a signed-in user is NOT TESTED.
+5. **Documents — PASSED (code), BLOCKED (bucket).**
+   New `POST /api/documents/upload` (signed-in only, private bucket
+   `documents`, path `<user-id>/<timestamp>-<name>`, metadata row in
+   the `documents` table) and `POST /api/documents/parse`
+   (server-side XLSX via `xlsx`, DOCX via `mammoth`, CSV as text).
+   New `lib/ocr.ts`: OCR returns BLOCKED until an OCR provider is
+   chosen and `OCR_PROVIDER` + `OCR_API_KEY` are set — no provider is
+   invented. Verified on the local server: XLSX parse returned the
+   real rows (`Item/Amount, Revenue/1000, Cost/600`), DOCX parse
+   returned the real text, PDF parse returned 503 BLOCKED, anonymous
+   upload returned 401. BLOCKED: the `documents` bucket does not exist
+   yet — create the private bucket in the Supabase dashboard first.
+6. **Security + legal — PASSED.** Footer now shows the real Supabase
+   status (configured vs demo mode). Security headers added in
+   `next.config.ts` (nosniff, DENY framing, strict referrer policy,
+   Permissions-Policy, HSTS); no CSP yet — a wrong CSP would break
+   sign-in/checkout, so it is a remaining task, not a silent omission.
+   New `/terms` and `/privacy` pages and a data-deletion flow:
+   `DELETE /api/account/delete` removes the caller's rows, Storage
+   files and auth account (two-click confirm on the Profile page).
+   Verified: anonymous delete → 401. Rate limiting: per-minute limit
+   in `/api/assistant` is still in-memory (not persistent); the monthly
+   plan limit is persistent (see step 4).
+7. **OpenAI — PASSED (code), NOT TESTED (live).** No LLM call happens
+   without `OPENAI_API_KEY` (verified: the assistant API returned the
+   rule-based answer, `usedLlm: false`, "Gross Profit Margin: 40%"
+   for revenue 1000 / COGS 600). The LLM path has never run — no key
+   exists.
+8. **Docs — PASSED.** README, `.env.local.example` and this report
+   updated with what was added, what is BLOCKED and why, and the exact
+   env vars still needed. No production-ready claim is made.
+9. **Verification — PASSED.** `npm install` added `stripe`,
+   `@supabase/ssr`, `xlsx`, `mammoth` (35 packages).
+   `npm test`: 29 passed, 0 failed. `npm run build`: PASSED
+   (Next.js 15.5.9, 34 routes). Production-server smoke test:
+   pages 200, redirects 307, honest 401/503 errors as listed above.
 
 ## 12. Deployment instructions
 

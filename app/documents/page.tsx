@@ -70,11 +70,38 @@ export default function DocumentsPage() {
       const update = (patch: Partial<UploadEntry>) => setUploads((prev) => prev.map((u) => (u.name === file.name && u.size === file.size ? { ...u, ...patch } : u)));
       update({ status: "reading", detail: "Reading file…" });
       try {
-        if (ext === ".csv" || ext === ".xlsx" || ext === ".xls") {
+        if (ext === ".csv") {
           const text = await readFileText(file);
           if (!text.trim()) throw new Error("File is empty or contains no readable text.");
           const parsedRows = parseCsvRows(text);
-          update({ status: "parsed", detail: `Parsed ${parsedRows.length} row(s)${ext === ".xlsx" || ext === ".xls" ? " (read as CSV text)" : ""}.`, rowCount: parsedRows.length, preview: parsedRows.slice(0, 5) });
+          update({ status: "parsed", detail: `Parsed ${parsedRows.length} row(s).`, rowCount: parsedRows.length, preview: parsedRows.slice(0, 5) });
+          addDocument({ name: file.name, type: ext, size: file.size, status: "parsed" });
+          incrementUsage("documents");
+        } else if (ext === ".xlsx" || ext === ".xls" || ext === ".docx") {
+          // Server-side parsing first (real binary parsing via /api/documents/parse);
+          // fall back to reading the file as CSV text in the browser if the
+          // server route is unavailable, and say so in the detail.
+          type ServerParse = { rows?: string[][]; text?: string; sheetName?: string; error?: string };
+          let parsed: ServerParse | null = null;
+          try {
+            const form = new FormData();
+            form.append("file", file);
+            const res = await fetch("/api/documents/parse", { method: "POST", body: form });
+            parsed = (await res.json()) as ServerParse;
+            if (!res.ok) parsed = null;
+          } catch {
+            parsed = null;
+          }
+          if (parsed && parsed.rows) {
+            update({ status: "parsed", detail: `Parsed ${parsed.rows.length} row(s) server-side${parsed.sheetName ? ` (sheet: ${parsed.sheetName})` : ""}.`, rowCount: parsed.rows.length, preview: parsed.rows.slice(0, 5) });
+          } else if (parsed && typeof parsed.text === "string") {
+            update({ status: "parsed", detail: `Parsed server-side (${parsed.text.length} characters of text).`, rowCount: null, preview: parsed.text.split("\n").slice(0, 5).map((l) => [l]) });
+          } else {
+            const text = await readFileText(file);
+            if (!text.trim()) throw new Error("File is empty or contains no readable text.");
+            const parsedRows = parseCsvRows(text);
+            update({ status: "parsed", detail: `Parsed ${parsedRows.length} row(s) (read as CSV text — server parsing was unavailable).`, rowCount: parsedRows.length, preview: parsedRows.slice(0, 5) });
+          }
           addDocument({ name: file.name, type: ext, size: file.size, status: "parsed" });
           incrementUsage("documents");
         } else if (ext === ".pdf" || [".jpg", ".jpeg", ".png", ".webp"].includes(ext)) {
@@ -83,10 +110,26 @@ export default function DocumentsPage() {
           addDocument({ name: file.name, type: ext, size: file.size, status: "stored" });
           incrementUsage("documents");
         } else {
-          // .doc / .docx
-          update({ status: "parsed", detail: "Original file preserved. Text extraction for this format is not available client-side — no text was extracted and none was invented." });
+          // .doc
+          update({ status: "parsed", detail: "Original file preserved. Text extraction for this format is not available — no text was extracted and none was invented." });
           addDocument({ name: file.name, type: ext, size: file.size, status: "stored" });
           incrementUsage("documents");
+        }
+        // Best-effort Supabase Storage upload (needs sign-in and a
+        // private "documents" bucket). A failure here never fails the
+        // local save above; it is reported on the entry instead.
+        try {
+          const form = new FormData();
+          form.append("file", file);
+          const res = await fetch("/api/documents/upload", { method: "POST", body: form });
+          const data = (await res.json()) as { storagePath?: string; error?: string };
+          if (res.ok && data.storagePath) {
+            update({ detail: `Stored in Supabase Storage (${data.storagePath}).` });
+          } else if (data.error && !data.error.includes("Sign in first")) {
+            update({ detail: `Saved locally only — Supabase Storage upload failed: ${data.error}` });
+          }
+        } catch {
+          // Offline / route unavailable: local save already stands.
         }
       } catch (e) {
         update({ status: "failed", detail: e instanceof Error ? e.message : "Could not parse this file — it may be corrupt." });
