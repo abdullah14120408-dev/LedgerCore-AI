@@ -47,7 +47,7 @@ export default function PrivacyPage() {
         </p>
         <h2 className="font-semibold text-slate-900">5. Contact</h2>
         <p>
-          Privacy questions go to the service owner at abdullah14120408@gmail.com. </p>
+          Privacy questions go to the service owner at ledgercoreai@gmail.com. </p>
       </section>
     </div>
   );

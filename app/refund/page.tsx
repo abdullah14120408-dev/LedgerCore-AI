@@ -13,7 +13,7 @@ export default function RefundPage() {
         <p>
           Paddle is the merchant of record for LedgerCore AI subscriptions.
           If you were charged in error or a subscription did not start,
-          contact us at abdullah14120408@gmail.com within 14 days of the charge with your Paddle receipt
+          contact us at ledgercoreai@gmail.com within 14 days of the charge with your Paddle receipt
           and we will review the refund with Paddle. Approved refunds go
           back to the original payment method; the time it takes depends on
           your bank or card provider. Cancelling a subscription stops future
