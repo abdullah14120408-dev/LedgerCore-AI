@@ -47,10 +47,7 @@ export default function PrivacyPage() {
         </p>
         <h2 className="font-semibold text-slate-900">5. Contact</h2>
         <p>
-          Privacy questions go to the service owner through the contact
-          details published on the live site. No contact email is invented
-          here — add the owner&apos;s real address before launch.
-        </p>
+          Privacy questions go to the service owner at abdullah14120408@gmail.com. </p>
       </section>
     </div>
   );
