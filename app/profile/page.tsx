@@ -58,11 +58,34 @@ export default function ProfilePage() {
   }
 
   useEffect(() => {
-    setProfile(getProfile());
+    const stored = getProfile();
+    setProfile(stored);
     setPlanId(getPlan());
     setCalcCount(getCalculations().length);
     setDocCount(getDocuments().length);
     setReportCount(getReports().length);
+    // The stored profile's email is often blank (it is only filled in
+    // Settings), which made this page show "—" for signed-in users.
+    // Prefer the real Supabase auth email/name when available.
+    if (supabase) {
+      let cancelled = false;
+      void supabase.auth.getUser().then(({ data }) => {
+        if (cancelled || !data.user) return;
+        const meta = data.user.user_metadata ?? {};
+        const metaName =
+          (typeof meta.full_name === "string" && meta.full_name) ||
+          (typeof meta.name === "string" && meta.name) ||
+          "";
+        setProfile((prev) => ({
+          ...prev,
+          email: data.user?.email || prev.email,
+          name: metaName || prev.name,
+        }));
+      });
+      return () => {
+        cancelled = true;
+      };
+    }
   }, []);
 
   async function onLogout() {
@@ -148,8 +171,8 @@ export default function ProfilePage() {
         <p className="mt-1 text-sm text-red-700">
           This deletes your calculations, documents, reports and activity
           from the database, your files from Supabase Storage, and your
-          account itself. It cannot be undone. Stripe keeps its own payment
-          records; cancel a subscription first in the Stripe portal on the
+          account itself. It cannot be undone. Paddle keeps its own payment
+          records; cancel a subscription first through Paddle on the
           Billing page.
         </p>
         {deleteError && (

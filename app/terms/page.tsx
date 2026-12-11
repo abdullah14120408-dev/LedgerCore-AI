@@ -29,10 +29,11 @@ export default function TermsPage() {
         </p>
         <h2 className="font-semibold text-slate-900">3. Accounts and plans</h2>
         <p>
-          Paid plans (PRO and BUSINESS) are billed through Stripe. A plan
-          stays active while its Stripe subscription is active; cancelling in
-          the Stripe customer portal ends billing at the end of the paid
-          period. Plan limits are listed on the Subscription and Billing page.
+          Paid plans (PRO and BUSINESS) are billed through Paddle, the
+          merchant of record. A plan stays active while its Paddle
+          subscription is active; cancelling ends billing at the end of the
+          paid period. Plan limits are listed on the Subscription and
+          Billing page.
         </p>
         <h2 className="font-semibold text-slate-900">4. Acceptable use</h2>
         <p>

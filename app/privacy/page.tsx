@@ -25,13 +25,13 @@ export default function PrivacyPage() {
         <h2 className="font-semibold text-slate-900">2. What is not stored</h2>
         <p>
           Payment card details are never collected or stored by this app —
-          payments are handled by Stripe. API keys and the Supabase
+          payments are handled by Paddle. API keys and the Supabase
           service-role key are kept only in server-side environment variables
           and are never stored in the database or the browser.
         </p>
         <h2 className="font-semibold text-slate-900">3. Third parties</h2>
         <p>
-          Supabase (authentication, database, storage), Stripe (payments,
+          Supabase (authentication, database, storage), Paddle (payments,
           only when you subscribe) and OpenAI (only when the owner enables
           the LLM path — otherwise the assistant answers with built-in rules
           and sends nothing to OpenAI). Each provider processes data under
@@ -42,9 +42,8 @@ export default function PrivacyPage() {
           You can delete your account and all of your stored data from the
           User Profile page (Delete my data). Deletion removes your rows from
           the database, your files from Storage, and your auth account. It
-          cannot be undone. Stripe keeps its own payment records as required
-          by law; cancelling a subscription is done in the Stripe customer
-          portal.
+          cannot be undone. Paddle keeps its own payment records as required
+          by law; cancelling a subscription is done through Paddle.
         </p>
         <h2 className="font-semibold text-slate-900">5. Contact</h2>
         <p>
