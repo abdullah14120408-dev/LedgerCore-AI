@@ -13,6 +13,8 @@ import {
 import type { Txn, TaxBracket } from "../../lib/formulas";
 import { saveCalculation, getClients, saveClients } from "../../lib/store";
 import type { ClientProfile } from "../../lib/store";
+import DocumentUpload from "../../components/DocumentUpload";
+import { extractedToText } from "../../lib/extract-document";
 
 const TOOLS = [
   { id: "categorise", label: "Transaction Categorisation" },
@@ -434,6 +436,7 @@ export default function AccountingPage() {
       {tab === "categorise" && (
         <Card title="Transaction Categorisation" desc="One transaction per line: date,description,amount — e.g. 2026-12-01,Office rent,50000">
           <div className="space-y-4">
+            <DocumentUpload onExtracted={(r) => setCatText(extractedToText(r))} />
             <Field label="Transactions">
               <textarea className={inputCls} rows={8} value={catText} onChange={(e) => setCatText(e.target.value)} placeholder={"2026-12-01,Office rent,50000\n2026-12-02,Client payment invoice 104,120000"} />
             </Field>
@@ -528,6 +531,7 @@ export default function AccountingPage() {
       {tab === "reconciliation" && (
         <Card title="Bank Reconciliation" desc="Paste the same line format (date,description,amount) for the bank statement and for the books. Matches are exact amounts within 3 days.">
           <div className="space-y-4">
+            <DocumentUpload label="Upload a bank statement to extract its transactions" onExtracted={(r) => setBankText(extractedToText(r))} />
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Bank statement">
                 <textarea className={inputCls} rows={8} value={bankText} onChange={(e) => setBankText(e.target.value)} />
@@ -625,6 +629,7 @@ export default function AccountingPage() {
       {tab === "invoice" && (
         <Card title="Invoice Processing" desc="Add line items, check the arithmetic, and catch duplicate invoice numbers.">
           <div className="space-y-4">
+            <DocumentUpload label="Upload an invoice to extract its data" />
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label="Invoice number">
                 <input className={inputCls} value={invNumber} onChange={(e) => setInvNumber(e.target.value)} placeholder="e.g. INV-2026-0142" />
@@ -692,6 +697,7 @@ export default function AccountingPage() {
       {tab === "close" && (
         <Card title="Month-End Closing" desc="Work through the checklist. Progress is saved on this device.">
           <div className="space-y-4">
+            <DocumentUpload />
             <p className="text-sm font-medium">
               Progress: {closeDone} of {CLOSE_TASKS.length} complete
             </p>
@@ -725,6 +731,7 @@ export default function AccountingPage() {
       {tab === "statements" && (
         <Card title="Financial Statement Generator" desc="Enter the figures for the period. Leave a field blank only if it does not apply — blanks are flagged as missing data, never assumed to be zero in the balance check.">
           <div className="space-y-4">
+            <DocumentUpload />
             <div className="grid gap-3 sm:grid-cols-3">
               <Num label="Revenue" value={fsRevenue} onChange={setFsRevenue} />
               <Num label="COGS" value={fsCogs} onChange={setFsCogs} />
@@ -792,6 +799,7 @@ export default function AccountingPage() {
       {tab === "tax" && (
         <Card title="Tax Preparation" desc="Enter your own tax brackets — LedgerCore never invents rates and never files returns.">
           <div className="space-y-4">
+            <DocumentUpload label="Upload tax brackets to extract them (upTo,ratePercent per line)" onExtracted={(r) => setTaxBracketsText(extractedToText(r))} />
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label="Country">
                 <input className={inputCls} value={taxCountry} onChange={(e) => setTaxCountry(e.target.value)} placeholder="e.g. Pakistan" />
@@ -877,6 +885,7 @@ export default function AccountingPage() {
       {tab === "audit" && (
         <Card title="Audit Assistant" desc="Paste transaction lines (date,description,amount). Items are flagged deterministically — never as fraud.">
           <div className="space-y-4">
+            <DocumentUpload onExtracted={(r) => setAuditText(extractedToText(r))} />
             <Field label="Transactions">
               <textarea className={inputCls} rows={8} value={auditText} onChange={(e) => setAuditText(e.target.value)} placeholder={"2026-12-01,Office rent,50000\n2026-12-03,,250000"} />
             </Field>
@@ -946,6 +955,7 @@ export default function AccountingPage() {
       {tab === "clients" && (
         <Card title="Client Document Collection" desc="Track which clients have submitted the documents you asked for.">
           <div className="space-y-4">
+            <DocumentUpload label="Upload a client document to extract its data" />
             <p className="text-sm font-medium">
               {pendingCount} client(s) pending · {clients.length} total
             </p>

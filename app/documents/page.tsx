@@ -5,31 +5,15 @@ import { Card, Field, ErrorBox, Note, btnCls, btnGhostCls, inputCls } from "../.
 import { getDocuments, addDocument } from "../../lib/store";
 import type { DocRecord } from "../../lib/store";
 import { checkUsage, incrementUsage } from "../../lib/usage";
+import {
+  ACCEPTED_EXTENSIONS as ACCEPTED,
+  MAX_FILE_BYTES as MAX_BYTES,
+  extOf,
+  extractDocument,
+} from "../../lib/extract-document";
 
-const ACCEPTED = [".pdf", ".jpg", ".jpeg", ".png", ".webp", ".doc", ".docx", ".xls", ".xlsx", ".csv"];
-const MAX_BYTES = 10 * 1024 * 1024;
 type FileStatus = "queued" | "reading" | "parsed" | "failed";
 type UploadEntry = { name: string; size: number; type: string; status: FileStatus; detail: string; rowCount: number | null; preview: string[][] };
-
-function extOf(name: string): string {
-  const i = name.lastIndexOf(".");
-  return i >= 0 ? name.slice(i).toLowerCase() : "";
-}
-
-function parseCsvRows(text: string): string[][] {
-  const lines = text.split(/\r?\n/).filter((l) => l.trim() !== "");
-  if (!lines.length) throw new Error("File is empty — no rows to parse.");
-  return lines.map((l) => l.split(",").map((c) => c.trim()));
-}
-
-function readFileText(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result ?? ""));
-    reader.onerror = () => reject(new Error("Could not read the file."));
-    reader.readAsText(file);
-  });
-}
 
 export default function DocumentsPage() {
   const [docs, setDocs] = useState<DocRecord[]>([]);
@@ -70,116 +54,24 @@ export default function DocumentsPage() {
       const update = (patch: Partial<UploadEntry>) => setUploads((prev) => prev.map((u) => (u.name === file.name && u.size === file.size ? { ...u, ...patch } : u)));
       update({ status: "reading", detail: "Reading file…" });
       try {
-        if (ext === ".csv") {
-          const text = await readFileText(file);
-          if (!text.trim()) throw new Error("File is empty or contains no readable text.");
-          const parsedRows = parseCsvRows(text);
-          update({ status: "parsed", detail: `Parsed ${parsedRows.length} row(s).`, rowCount: parsedRows.length, preview: parsedRows.slice(0, 5) });
-          addDocument({ name: file.name, type: ext, size: file.size, status: "parsed" });
-          incrementUsage("documents");
-        } else if (ext === ".xlsx" || ext === ".xls" || ext === ".docx") {
-          // Server-side parsing first (real binary parsing via /api/documents/parse);
-          // fall back to reading the file as CSV text in the browser if the
-          // server route is unavailable, and say so in the detail.
-          type ServerParse = { rows?: string[][]; text?: string; sheetName?: string; error?: string };
-          let parsed: ServerParse | null = null;
-          try {
-            const form = new FormData();
-            form.append("file", file);
-            const res = await fetch("/api/documents/parse", { method: "POST", body: form });
-            parsed = (await res.json()) as ServerParse;
-            if (!res.ok) parsed = null;
-          } catch {
-            parsed = null;
-          }
-          if (parsed && parsed.rows) {
-            update({ status: "parsed", detail: `Parsed ${parsed.rows.length} row(s) server-side${parsed.sheetName ? ` (sheet: ${parsed.sheetName})` : ""}.`, rowCount: parsed.rows.length, preview: parsed.rows.slice(0, 5) });
-          } else if (parsed && typeof parsed.text === "string") {
-            update({ status: "parsed", detail: `Parsed server-side (${parsed.text.length} characters of text).`, rowCount: null, preview: parsed.text.split("\n").slice(0, 5).map((l) => [l]) });
-          } else {
-            const text = await readFileText(file);
-            if (!text.trim()) throw new Error("File is empty or contains no readable text.");
-            const parsedRows = parseCsvRows(text);
-            update({ status: "parsed", detail: `Parsed ${parsedRows.length} row(s) (read as CSV text — server parsing was unavailable).`, rowCount: parsedRows.length, preview: parsedRows.slice(0, 5) });
-          }
-          addDocument({ name: file.name, type: ext, size: file.size, status: "parsed" });
-          incrementUsage("documents");
-        } else if (ext === ".pdf") {
-          // Server-side text-layer extraction via unpdf (no API key).
-          // A scanned PDF has no text layer: the route says so honestly
-          // and no text is invented for it.
-          update({ status: "reading", detail: "Extracting PDF text…" });
-          type PdfParse = { text?: string; totalPages?: number; error?: string };
-          let parsed: PdfParse | null = null;
-          try {
-            const form = new FormData();
-            form.append("file", file);
-            const res = await fetch("/api/documents/parse", { method: "POST", body: form });
-            parsed = (await res.json()) as PdfParse;
-          } catch {
-            parsed = null;
-          }
-          if (parsed && typeof parsed.text === "string" && parsed.text.trim()) {
-            update({
-              status: "parsed",
-              detail: `Extracted ${parsed.text.length} characters of text from ${parsed.totalPages ?? "?"} page(s).`,
-              rowCount: null,
-              preview: parsed.text.split("\n").filter((l) => l.trim()).slice(0, 20).map((l) => [l]),
-            });
-            addDocument({ name: file.name, type: ext, size: file.size, status: "parsed" });
-          } else {
-            update({
-              status: "parsed",
-              detail: parsed?.error ?? "Could not extract text from this PDF. The original file is preserved and no text was invented.",
-              rowCount: null,
-              preview: [],
-            });
-            addDocument({ name: file.name, type: ext, size: file.size, status: "stored" });
-          }
-          incrementUsage("documents");
-        } else if ([".jpg", ".jpeg", ".png", ".webp"].includes(ext)) {
-          // Client-side OCR with tesseract.js, dynamically imported so
-          // it only loads when an image is actually uploaded. English
-          // language data; runs entirely in the browser, no API key.
-          update({ status: "reading", detail: "Running OCR in your browser…" });
-          try {
-            const { createWorker } = await import("tesseract.js");
-            const worker = await createWorker("eng", undefined, {
-              logger: (m) => {
-                if (m.status === "recognizing text") {
-                  update({ status: "reading", detail: `Running OCR in your browser… ${Math.round(m.progress * 100)}%` });
-                }
-              },
-            });
-            try {
-              const { data } = await worker.recognize(file);
-              const text = data.text.trim();
-              if (text) {
-                update({
-                  status: "parsed",
-                  detail: `OCR extracted ${text.length} characters of text from the image.`,
-                  rowCount: null,
-                  preview: text.split("\n").filter((l) => l.trim()).slice(0, 20).map((l) => [l]),
-                });
-                addDocument({ name: file.name, type: ext, size: file.size, status: "parsed" });
-              } else {
-                update({ status: "parsed", detail: "OCR finished but found no readable text in this image. The original file is preserved and no text was invented." });
-                addDocument({ name: file.name, type: ext, size: file.size, status: "stored" });
-              }
-            } finally {
-              await worker.terminate();
-            }
-          } catch {
-            update({ status: "parsed", detail: "OCR failed for this image. The original file is preserved and no text was invented." });
-            addDocument({ name: file.name, type: ext, size: file.size, status: "stored" });
-          }
-          incrementUsage("documents");
-        } else {
-          // .doc
-          update({ status: "parsed", detail: "Original file preserved. Text extraction for this format is not available — no text was extracted and none was invented." });
-          addDocument({ name: file.name, type: ext, size: file.size, status: "stored" });
-          incrementUsage("documents");
-        }
+        // Shared extraction (lib/extract-document.ts) — the same code
+        // the upload control inside every tool uses.
+        const extracted = await extractDocument(file, (detail) =>
+          update({ status: "reading", detail }),
+        );
+        update({
+          status: "parsed",
+          detail: extracted.detail,
+          rowCount: extracted.rowCount,
+          preview: extracted.preview,
+        });
+        addDocument({
+          name: file.name,
+          type: ext,
+          size: file.size,
+          status: extracted.storedOnly ? "stored" : "parsed",
+        });
+        incrementUsage("documents");
         // Best-effort Supabase Storage upload (needs sign-in and a
         // private "documents" bucket). A failure here never fails the
         // local save above; it is reported on the entry instead.

@@ -5,6 +5,16 @@ import { Card, Field, Num, Result, ErrorBox, Note, btnCls, btnGhostCls, inputCls
 import { linearRegressionForecast, movingAverage, exponentialSmoothing, round2 } from "../../lib/formulas";
 import { saveCalculation, addReport, logActivity } from "../../lib/store";
 import { summariseText } from "../../lib/ai-engine";
+import DocumentUpload from "../../components/DocumentUpload";
+import { extractedToText } from "../../lib/extract-document";
+
+/** Numbers from an extraction, only when every value is numeric. */
+function numbersFromExtraction(r: { text?: string; rows?: string[][] }): string | null {
+  const cells = r.rows ? r.rows.flat() : (r.text ?? "").split(/[\n,]/);
+  const vals = cells.map((c) => c.trim()).filter(Boolean);
+  if (!vals.length || vals.some((v) => !Number.isFinite(Number(v)))) return null;
+  return vals.join(", ");
+}
 
 type TabId = "cleaning" | "forecasting" | "research" | "comparison" | "models";
 type Row = Record<string, string>;
@@ -318,6 +328,7 @@ export default function EconomicsPage() {
       {tab === "cleaning" && (
         <Card title="Data Collection & Cleaning" desc="Upload a CSV or JSON file, or paste CSV below. The original text is preserved; dates are standardised to ISO format.">
           <div className="space-y-4">
+            <DocumentUpload onExtracted={(r) => { const t = extractedToText(r); setPasteText(t); analyseText(t); }} />
             <Field label="Upload CSV or JSON file">
               <input className={inputCls} type="file" accept=".csv,.json,text/csv,application/json" onChange={onCleanFile} />
             </Field>
@@ -351,6 +362,7 @@ export default function EconomicsPage() {
       {tab === "forecasting" && (
         <Card title="Economic Forecasting" desc="Forecast the next 3 periods from indicator values you enter.">
           <div className="space-y-4">
+            <DocumentUpload onExtracted={(r) => { const n = numbersFromExtraction(r); if (n) setFcValues(n); }} />
             <Field label="Indicator values (comma-separated, oldest first)">
               <input className={inputCls} value={fcValues} onChange={(e) => setFcValues(e.target.value)} />
             </Field>
@@ -382,6 +394,7 @@ export default function EconomicsPage() {
       {tab === "research" && (
         <Card title="Research & Report Generator" desc="Build a structured report only from source text you supply. LedgerCore AI never invents papers, authors or statistics.">
           <div className="space-y-4">
+            <DocumentUpload onExtracted={(r) => setResSource(extractedToText(r))} />
             <Field label="Project title"><input className={inputCls} value={resTitle} onChange={(e) => setResTitle(e.target.value)} /></Field>
             <Field label="Research question"><input className={inputCls} value={resQuestion} onChange={(e) => setResQuestion(e.target.value)} /></Field>
             <Field label="Upload source text file">
@@ -406,6 +419,7 @@ export default function EconomicsPage() {
       {tab === "comparison" && (
         <Card title="International Comparison" desc="Add one row per country. Rows are only compared when unit, currency, base year and indicator match.">
           <div className="space-y-4">
+            <DocumentUpload />
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
               <Field label="Country"><input className={inputCls} value={cmpForm.country} onChange={(e) => setCmpForm({ ...cmpForm, country: e.target.value })} /></Field>
               <Field label="Indicator"><input className={inputCls} value={cmpForm.indicator} onChange={(e) => setCmpForm({ ...cmpForm, indicator: e.target.value })} placeholder="e.g. GDP" /></Field>
@@ -439,6 +453,7 @@ export default function EconomicsPage() {
       {tab === "models" && (
         <Card title="Reproducibility & Model Management" desc="Save a model run with its exact parameters, re-run it on new values, and export it as JSON. Runs are stored locally under lc.models.">
           <div className="space-y-4">
+            <DocumentUpload label="Upload data to extract values for a re-run" onExtracted={(r) => { const n = numbersFromExtraction(r); if (n) setRerunValues(n); }} />
             <Field label="Dataset name"><input className={inputCls} value={modelName} onChange={(e) => setModelName(e.target.value)} /></Field>
             <div className="grid grid-cols-2 gap-3">
               <Field label="Version"><input className={inputCls} value={modelVersion} onChange={(e) => setModelVersion(e.target.value)} /></Field>
