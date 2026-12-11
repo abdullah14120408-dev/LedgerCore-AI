@@ -19,9 +19,12 @@ export type ExtractedPayload = { fileName: string; text?: string; rows?: string[
 export default function DocumentUpload({
   label = "Upload a document to extract its data",
   onExtracted,
+  onNoText,
 }: {
   label?: string;
   onExtracted?: (result: ExtractedPayload) => void;
+  /** Called when no text could be extracted (e.g. scanned PDF), with the reason. */
+  onNoText?: (detail: string) => void;
 }) {
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
@@ -45,6 +48,8 @@ export default function DocumentUpload({
       setStatus("");
       if (!extracted.storedOnly) {
         onExtracted?.({ fileName: extracted.fileName, text: extracted.text, rows: extracted.rows });
+      } else {
+        onNoText?.(extracted.detail);
       }
     } catch (e) {
       setStatus("");

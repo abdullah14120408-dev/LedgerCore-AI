@@ -7,6 +7,7 @@ export const NAV: { section: string; items: { href: string; label: string }[] }[
   {
     section: "Main",
     items: [
+      { href: "/", label: "Workspace" },
       { href: "/dashboard", label: "Dashboard" },
       { href: "/assistant", label: "AI Assistant" },
     ],

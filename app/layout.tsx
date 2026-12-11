@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 import { isSupabaseConfigured } from "../lib/supabase";
 import { MobileNav, SidebarNav } from "../components/SidebarNav";
+import HistoryArrows from "../components/HistoryArrows";
 
 export const metadata: Metadata = {
   title: "LedgerCore AI — Finance, Accounting & Economics",
@@ -45,6 +46,7 @@ export default function RootLayout({
           <div className="flex min-w-0 flex-1 flex-col">
             <header className="sticky top-0 z-10 border-b border-slate-200 bg-white/95 backdrop-blur">
               <div className="flex items-center justify-between gap-4 px-4 py-3 md:px-8">
+                <HistoryArrows />
                 <a href="/" className="text-lg font-bold md:hidden">
                   LedgerCore AI
                 </a>

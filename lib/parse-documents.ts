@@ -7,7 +7,7 @@
 // runs in the browser with tesseract.js (app/documents/page.tsx).
 import * as XLSX from "xlsx";
 import mammoth from "mammoth";
-import { extractText } from "unpdf";
+import { extractText, extractTextItems } from "unpdf";
 
 export type ParsedDocument =
   | { format: "xlsx"; rows: string[][]; sheetName: string }
@@ -50,8 +50,52 @@ export function parseCsvText(text: string): ParsedDocument {
 // so `text` comes back empty — callers must say so honestly and never
 // invent text for it.
 export async function parsePdf(buffer: Buffer): Promise<ParsedDocument> {
-  const { totalPages, text } = await extractText(new Uint8Array(buffer), {
-    mergePages: true,
-  });
-  return { format: "pdf", text: text.trim(), totalPages };
+  const data = new Uint8Array(buffer);
+  // Position-aware line reconstruction. Plain extractText follows the
+  // PDF content-stream order, which for real statements often emits
+  // the whole label column first and the value column afterwards, or
+  // glues words together ("OperatingExpenses") when the gap between
+  // text runs is small — either way label/value pairs are lost and
+  // the tools' manual fields stay empty. Grouping text items by
+  // their y coordinate and sorting by x restores visual lines like
+  // "Total Revenue 1,250,000.00".
+  try {
+    const { totalPages, items } = await extractTextItems(data);
+    const pageTexts = items.map((page) => {
+      const sorted = [...page]
+        .filter((it) => it.str.trim() !== "")
+        .sort((a, b) => b.y - a.y || a.x - b.x);
+      const lines: { y: number; parts: { x: number; end: number; str: string }[] }[] = [];
+      for (const it of sorted) {
+        const tol = Math.max(2, (it.fontSize || 12) * 0.6);
+        const line = lines.find((l) => Math.abs(l.y - it.y) <= tol);
+        const part = { x: it.x, end: it.x + (it.width || 0), str: it.str };
+        if (line) line.parts.push(part);
+        else lines.push({ y: it.y, parts: [part] });
+      }
+      return lines
+        .sort((a, b) => b.y - a.y)
+        .map((line) => {
+          const parts = line.parts.sort((a, b) => a.x - b.x);
+          let out = "";
+          let prevEnd: number | null = null;
+          for (const part of parts) {
+            if (prevEnd !== null && part.x - prevEnd > 1 && !out.endsWith(" ") && !part.str.startsWith(" ")) {
+              out += " ";
+            }
+            out += part.str;
+            prevEnd = part.end;
+          }
+          return out.replace(/\s+/g, " ").trim();
+        })
+        .filter(Boolean)
+        .join("\n");
+    });
+    const text = pageTexts.filter(Boolean).join("\n").trim();
+    if (text) return { format: "pdf", text, totalPages };
+    return { format: "pdf", text: "", totalPages };
+  } catch {
+    const { totalPages, text } = await extractText(data, { mergePages: true });
+    return { format: "pdf", text: text.trim(), totalPages };
+  }
 }

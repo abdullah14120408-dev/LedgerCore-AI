@@ -61,7 +61,7 @@ function parseLeadingNumber(s: string): string | null {
   rest = rest.replace(/^(?:rs\.?|pkr|usd|\$|€|£)\s*/i, "");
   const m = rest.match(/^(\()?\s*(-)?\s*(\d[\d,]*(?:\.\d+)?)\s*(\))?/);
   if (!m) return null;
-  const digits = m[3].replace(/,/g, "");
+  const digits = m[3].replace(/,/g, "").replace(/\.(\d*?)0+$/, ".$1").replace(/\.$/, "");
   if (!Number.isFinite(Number(digits))) return null;
   const negative = (m[1] === "(" && m[4] === ")") || m[2] === "-";
   return negative && Number(digits) !== 0 ? `-${digits}` : digits;
@@ -129,11 +129,50 @@ export function extractNamedValues(
     }
   }
 
-  // (b) Text lines: "Revenue: Rs 1,250,000" — also covers single-cell
+  // (c) Text lines: "Revenue: Rs 1,250,000" — also covers single-cell
   // rows and CSV-ish lines like "revenue,1250000".
   const lines: string[] = [];
   if (input.text) lines.push(...input.text.split(/\r?\n/));
   for (const row of rows) if (row && row.length) lines.push(row.join(" "));
+  // (b) Column-block layout: some PDFs/OCR emit a block of label-only
+  // lines followed by a block of number-only lines in the same order,
+  // e.g. "Total Revenue\nOperating Expenses\n...\n1,250,000\n400,000".
+  // Map them in order only when the counts line up exactly.
+  const labelField = (line: string): string | null => {
+    const name = normaliseName(line);
+    if (!name || /\d/.test(line)) return null;
+    for (const e of entries) {
+      if (name === e.norm) return e.field;
+    }
+    return null;
+  };
+  for (let i = 0; i < lines.length; i++) {
+    if (!labelField(lines[i])) continue;
+    const labelRun: string[] = [];
+    let j = i;
+    while (j < lines.length) {
+      const f = labelField(lines[j]);
+      if (!f) break;
+      labelRun.push(f);
+      j++;
+    }
+    if (labelRun.length < 2) continue;
+    const values: string[] = [];
+    let k = j;
+    while (k < lines.length && values.length < labelRun.length) {
+      const v = parseCellNumber(lines[k].trim());
+      if (v === null) break;
+      values.push(v);
+      k++;
+    }
+    if (values.length === labelRun.length) {
+      labelRun.forEach((field, idx) => {
+        out[field] = values[idx];
+      });
+    }
+    i = j - 1;
+  }
+
   for (let li = 0; li < lines.length; li++) {
     const line = lines[li];
     const lower = line.toLowerCase();
@@ -143,7 +182,7 @@ export function extractNamedValues(
     for (const e of entries) {
       if (out[e.field] !== undefined) continue;
       const pattern = new RegExp(
-        `(?:^|[^a-z0-9])(${e.norm.replace(/ /g, "[\\s\\-_]+")})(?![a-z0-9])`,
+        `(?:^|[^a-z0-9])(${e.norm.replace(/ /g, "[\\s\\-_]*")})(?![a-z0-9])`,
         "i",
       );
       const m = pattern.exec(lower);
@@ -166,6 +205,7 @@ export function extractNamedValues(
       }
     }
   }
+
 
   return out;
 }

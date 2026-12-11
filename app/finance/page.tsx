@@ -187,6 +187,7 @@ function ExtractorTool({ onSaved }: { onSaved: () => void }) {
   const [liabilities, setLiabilities] = useState("");
   const [equity, setEquity] = useState("");
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const [fields, setFields] = useState<ExtractedField[] | null>(null);
 
   const run = () => {
@@ -262,15 +263,35 @@ function ExtractorTool({ onSaved }: { onSaved: () => void }) {
       title="Financial Data Extractor"
       desc="Upload a document, paste CSV text (columns: field,value,source) or document text, or type figures manually. Extracted values fill the fields below. Nothing is invented — only values actually found are shown, with their source."
     >
-      <DocumentUpload onExtracted={(r) => {
-        setCsv(extractedToText(r));
-        const v = extractNamedValues(r, FINANCIAL_ALIASES);
-        if (v.revenue) setRevenue(v.revenue);
-        if (v.expenses) setExpenses(v.expenses);
-        if (v.assets) setAssets(v.assets);
-        if (v.liabilities) setLiabilities(v.liabilities);
-        if (v.equity) setEquity(v.equity);
-      }} />
+      <DocumentUpload
+        onNoText={(detail) => setNotice(`No values could be filled from that file. ${detail}`)}
+        onExtracted={(r) => {
+          setCsv(extractedToText(r));
+          const v = extractNamedValues(r, FINANCIAL_ALIASES);
+          if (v.revenue) setRevenue(v.revenue);
+          if (v.expenses) setExpenses(v.expenses);
+          if (v.assets) setAssets(v.assets);
+          if (v.liabilities) setLiabilities(v.liabilities);
+          if (v.equity) setEquity(v.equity);
+          const filled = (
+            [
+              ["Revenue", v.revenue],
+              ["Expenses", v.expenses],
+              ["Assets", v.assets],
+              ["Liabilities", v.liabilities],
+              ["Equity", v.equity],
+            ] as [string, string | undefined][]
+          ).filter(([, val]) => val);
+          setNotice(
+            filled.length
+              ? `Filled from ${r.fileName}: ${filled.map(([k, val]) => `${k} ${val}`).join(", ")}. Check the boxes below, then click Extract data.`
+              : `Read ${r.fileName}, but no Revenue / Expenses / Assets / Liabilities / Equity values were found in it, so the boxes below were left as they were. The extracted text is in the box below — you can type the figures manually.`,
+          );
+        }}
+      />
+      {notice && (
+        <p className="mb-4 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{notice}</p>
+      )}
       <Field label="CSV text — one row per line, e.g. revenue,1250000,Q1 report">
         <textarea
           className={inputCls}
