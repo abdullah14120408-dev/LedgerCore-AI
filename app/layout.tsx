@@ -104,6 +104,10 @@ export default function RootLayout({
                   data locally in your browser until Supabase is configured.
                 </>
               )}{" "}
+              <a href="/pricing" className="font-medium text-blue-400 underline-offset-2 hover:text-blue-300 hover:underline">
+                Pricing
+              </a>{" "}
+              ·{" "}
               <a href="/terms" className="font-medium text-blue-400 underline-offset-2 hover:text-blue-300 hover:underline">
                 Terms
               </a>{" "}

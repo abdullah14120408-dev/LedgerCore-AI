@@ -74,6 +74,23 @@ function LandingScreen() {
           Sign up
         </a>
       </div>
+      <nav className="relative mt-8 text-sm text-slate-400">
+        <a href="/pricing" className="font-medium text-slate-300 underline-offset-2 hover:text-white hover:underline">
+          Pricing
+        </a>{" "}
+        ·{" "}
+        <a href="/terms" className="font-medium text-slate-300 underline-offset-2 hover:text-white hover:underline">
+          Terms
+        </a>{" "}
+        ·{" "}
+        <a href="/privacy" className="font-medium text-slate-300 underline-offset-2 hover:text-white hover:underline">
+          Privacy
+        </a>{" "}
+        ·{" "}
+        <a href="/refund" className="font-medium text-slate-300 underline-offset-2 hover:text-white hover:underline">
+          Refund Policy
+        </a>
+      </nav>
     </div>
   );
 }
