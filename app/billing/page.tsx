@@ -6,6 +6,28 @@ import { getPlan, logActivity, setPlan } from "../../lib/store";
 import { getUsage } from "../../lib/usage";
 import { getPlan as getPlanConfig, PLANS, type Plan } from "../../config/plans";
 
+
+const PLAN_STYLES: Record<string, { card: string; badge: string; button: string; price: string }> = {
+  FREE: {
+    card: "border-t-2 border-t-slate-400 bg-white",
+    badge: "bg-slate-700 text-white",
+    button: "bg-zinc-900 text-white shadow-black/20 hover:bg-zinc-800",
+    price: "text-zinc-900",
+  },
+  PRO: {
+    card: "border-t-2 border-t-[#1d4e79] bg-white shadow-[0_10px_30px_rgba(10,10,15,0.10)]",
+    badge: "bg-[#0b1f3a] text-white",
+    button: "bg-[#0b1f3a] text-white shadow-black/20 hover:bg-[#14304f]",
+    price: "text-[#0a0a0f]",
+  },
+  BUSINESS: {
+    card: "border-t-2 border-t-[#c9a227] bg-[#0a0a0f] text-slate-200 [&_li]:text-slate-300 [&_h2]:text-white shadow-[0_14px_36px_rgba(10,10,15,0.35)]",
+    badge: "bg-[#c9a227] text-[#0a0a0f]",
+    button: "bg-[#c9a227] text-[#0a0a0f] shadow-black/30 hover:bg-[#d9b23a]",
+    price: "text-[#e8cf7a]",
+  },
+};
+
 export default function BillingPage() {
   const [planId, setPlanId] = useState("FREE");
   const [aiUsed, setAiUsed] = useState(0);
@@ -226,21 +248,21 @@ export default function BillingPage() {
           return (
             <div
               key={plan.id}
-              className={`rounded-2xl border bg-white p-6 ${
+              className={`rounded-2xl border p-6 shadow-md transition hover:-translate-y-1 hover:shadow-xl ${(PLAN_STYLES[plan.id] ?? PLAN_STYLES.FREE).card} ${
                 isCurrent
-                  ? "border-blue-700 ring-2 ring-blue-600"
+                  ? "border-[#0a0a0f] ring-2 ring-[#0a0a0f]"
                   : "border-slate-200"
               }`}
             >
               <div className="flex items-center justify-between">
                 <h2 className="text-lg font-bold">{plan.name}</h2>
                 {isCurrent && (
-                  <span className="rounded-full bg-blue-700 px-3 py-1 text-xs font-semibold text-white">
+                  <span className={`rounded-full px-3 py-1 text-xs font-semibold shadow-sm ${(PLAN_STYLES[plan.id] ?? PLAN_STYLES.FREE).badge}`}>
                     Current plan
                   </span>
                 )}
               </div>
-              <p className="mt-1 text-2xl font-bold">{priceLabel(plan)}</p>
+              <p className={`mt-1 text-3xl font-extrabold ${(PLAN_STYLES[plan.id] ?? PLAN_STYLES.FREE).price}`}>{priceLabel(plan)}</p>
               <ul className="mt-4 space-y-1 text-sm text-slate-600">
                 <li>AI requests: {plan.limits.aiRequestsPerMonth}/month</li>
                 <li>Documents: {plan.limits.documentsPerMonth}/month</li>
@@ -256,7 +278,7 @@ export default function BillingPage() {
                 type="button"
                 onClick={() => selectPlan(plan)}
                 disabled={isCurrent || busy || (plan.id !== "FREE" && !paddleReady)}
-                className="mt-5 w-full rounded-xl bg-blue-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-40"
+                className={`mt-5 w-full rounded-xl px-4 py-2 text-sm font-semibold shadow-md transition hover:-translate-y-px disabled:opacity-40 ${(PLAN_STYLES[plan.id] ?? PLAN_STYLES.FREE).button}`}
               >
                 {isCurrent
                   ? "Current plan"

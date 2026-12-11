@@ -1224,9 +1224,9 @@ export default function FinancePage() {
 
   return (
     <main className="mx-auto max-w-5xl px-4 py-10">
-      <header>
-        <p className="text-sm font-semibold uppercase tracking-wide text-slate-500">LedgerCore AI · Finance Workspace</p>
-        <h1 className="mt-2 text-3xl font-bold">Finance Workspace</h1>
+      <header className="rounded-2xl border border-slate-200 border-l-4 border-l-[#1d4e79] bg-white p-6 shadow-[0_4px_20px_rgba(10,10,15,0.07)]">
+        <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-[#1d4e79]">LedgerCore AI · Finance Workspace</p>
+        <h1 className="mt-2 text-3xl font-extrabold text-[#0a0a0f]">Finance Workspace</h1>
         <p className="mt-2 max-w-2xl text-slate-600">
           Ten working finance tools. Every figure comes from what you enter or paste — LedgerCore AI never invents prices, rates, or market data.
           Saved calculations this session: {savedCount}.

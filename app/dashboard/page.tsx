@@ -43,16 +43,16 @@ export default function DashboardPage() {
 
   const plan = getPlanConfig(planId);
   const stats = [
-    { label: "Saved calculations", value: calculations.length },
-    { label: "Documents", value: documents.length },
-    { label: "Reports", value: reports.length },
-    { label: "Activity entries", value: activity.length },
+    { label: "Saved calculations", value: calculations.length, bar: "border-t-2 border-t-[#1d4e79]" },
+    { label: "Documents", value: documents.length, bar: "border-t-2 border-t-[#14532d]" },
+    { label: "Reports", value: reports.length, bar: "border-t-2 border-t-[#4c1d95]" },
+    { label: "Activity entries", value: activity.length, bar: "border-t-2 border-t-[#0a0a0f]" },
   ];
 
   return (
     <div className="space-y-8">
       <header>
-        <h1 className="text-3xl font-bold">Dashboard</h1>
+        <h1 className="text-3xl font-extrabold text-[#0a0a0f]">Dashboard</h1>
         <p className="mt-1 text-slate-600">
           Everything here is computed from your real saved data — nothing is
           made up. Current plan:{" "}
@@ -60,7 +60,7 @@ export default function DashboardPage() {
         </p>
         <a
           href="/billing"
-          className="mt-4 inline-block rounded-full bg-blue-700 px-5 py-2 text-sm font-semibold text-white hover:bg-blue-600"
+          className="mt-4 inline-block rounded-full bg-[#0a0a0f] px-5 py-2 text-sm font-semibold text-white shadow-md shadow-black/30 transition hover:-translate-y-px hover:bg-[#1c1c22]"
         >
           Subscription and Billing — view plans and upgrade
         </a>
@@ -70,10 +70,10 @@ export default function DashboardPage() {
         {stats.map((s) => (
           <div
             key={s.label}
-            className="rounded-2xl border border-slate-200/90 bg-white shadow-[0_2px_12px_rgba(11,31,58,0.07)] p-5"
+            className={`rounded-2xl border border-slate-200/90 bg-white shadow-[0_4px_20px_rgba(10,10,15,0.08)] transition hover:-translate-y-0.5 hover:shadow-[0_10px_28px_rgba(10,10,15,0.12)] p-5 ${s.bar}`}
           >
-            <p className="text-3xl font-bold">{s.value}</p>
-            <p className="mt-1 text-sm text-slate-500">{s.label}</p>
+            <p className="text-3xl font-bold tracking-tight text-[#0a0a0f]">{s.value}</p>
+            <p className="mt-1 text-sm font-medium text-slate-500">{s.label}</p>
           </div>
         ))}
       </section>

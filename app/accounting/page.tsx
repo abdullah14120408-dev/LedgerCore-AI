@@ -409,8 +409,9 @@ export default function AccountingPage() {
 
   return (
     <main className="mx-auto max-w-4xl space-y-6 p-6">
-      <header>
-        <h1 className="text-2xl font-bold">Accounting Workspace</h1>
+      <header className="rounded-2xl border border-slate-200 border-l-4 border-l-[#14532d] bg-white p-6 shadow-[0_4px_20px_rgba(10,10,15,0.07)]">
+        <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-[#14532d]">LedgerCore AI · Accounting Workspace</p>
+        <h1 className="mt-2 text-3xl font-extrabold text-[#0a0a0f]">Accounting Workspace</h1>
         <p className="mt-1 text-sm text-slate-600">
           Eight deterministic accounting tools. Every figure is computed from the data you enter — nothing is invented.
         </p>
