@@ -104,10 +104,75 @@ export default function DocumentsPage() {
           }
           addDocument({ name: file.name, type: ext, size: file.size, status: "parsed" });
           incrementUsage("documents");
-        } else if (ext === ".pdf" || [".jpg", ".jpeg", ".png", ".webp"].includes(ext)) {
-          // No server OCR key is configured, so no text is extracted — the original is kept as-is.
-          update({ status: "parsed", detail: "Original file preserved. Text extraction / OCR is BLOCKED without a server OCR key — no text was extracted and none was invented." });
-          addDocument({ name: file.name, type: ext, size: file.size, status: "stored" });
+        } else if (ext === ".pdf") {
+          // Server-side text-layer extraction via unpdf (no API key).
+          // A scanned PDF has no text layer: the route says so honestly
+          // and no text is invented for it.
+          update({ status: "reading", detail: "Extracting PDF text…" });
+          type PdfParse = { text?: string; totalPages?: number; error?: string };
+          let parsed: PdfParse | null = null;
+          try {
+            const form = new FormData();
+            form.append("file", file);
+            const res = await fetch("/api/documents/parse", { method: "POST", body: form });
+            parsed = (await res.json()) as PdfParse;
+          } catch {
+            parsed = null;
+          }
+          if (parsed && typeof parsed.text === "string" && parsed.text.trim()) {
+            update({
+              status: "parsed",
+              detail: `Extracted ${parsed.text.length} characters of text from ${parsed.totalPages ?? "?"} page(s).`,
+              rowCount: null,
+              preview: parsed.text.split("\n").filter((l) => l.trim()).slice(0, 20).map((l) => [l]),
+            });
+            addDocument({ name: file.name, type: ext, size: file.size, status: "parsed" });
+          } else {
+            update({
+              status: "parsed",
+              detail: parsed?.error ?? "Could not extract text from this PDF. The original file is preserved and no text was invented.",
+              rowCount: null,
+              preview: [],
+            });
+            addDocument({ name: file.name, type: ext, size: file.size, status: "stored" });
+          }
+          incrementUsage("documents");
+        } else if ([".jpg", ".jpeg", ".png", ".webp"].includes(ext)) {
+          // Client-side OCR with tesseract.js, dynamically imported so
+          // it only loads when an image is actually uploaded. English
+          // language data; runs entirely in the browser, no API key.
+          update({ status: "reading", detail: "Running OCR in your browser…" });
+          try {
+            const { createWorker } = await import("tesseract.js");
+            const worker = await createWorker("eng", undefined, {
+              logger: (m) => {
+                if (m.status === "recognizing text") {
+                  update({ status: "reading", detail: `Running OCR in your browser… ${Math.round(m.progress * 100)}%` });
+                }
+              },
+            });
+            try {
+              const { data } = await worker.recognize(file);
+              const text = data.text.trim();
+              if (text) {
+                update({
+                  status: "parsed",
+                  detail: `OCR extracted ${text.length} characters of text from the image.`,
+                  rowCount: null,
+                  preview: text.split("\n").filter((l) => l.trim()).slice(0, 20).map((l) => [l]),
+                });
+                addDocument({ name: file.name, type: ext, size: file.size, status: "parsed" });
+              } else {
+                update({ status: "parsed", detail: "OCR finished but found no readable text in this image. The original file is preserved and no text was invented." });
+                addDocument({ name: file.name, type: ext, size: file.size, status: "stored" });
+              }
+            } finally {
+              await worker.terminate();
+            }
+          } catch {
+            update({ status: "parsed", detail: "OCR failed for this image. The original file is preserved and no text was invented." });
+            addDocument({ name: file.name, type: ext, size: file.size, status: "stored" });
+          }
           incrementUsage("documents");
         } else {
           // .doc
@@ -123,10 +188,12 @@ export default function DocumentsPage() {
           form.append("file", file);
           const res = await fetch("/api/documents/upload", { method: "POST", body: form });
           const data = (await res.json()) as { storagePath?: string; error?: string };
+          const appendDetail = (extra: string) =>
+            setUploads((prev) => prev.map((u) => (u.name === file.name && u.size === file.size ? { ...u, detail: `${u.detail} ${extra}` } : u)));
           if (res.ok && data.storagePath) {
-            update({ detail: `Stored in Supabase Storage (${data.storagePath}).` });
+            appendDetail(`Stored in Supabase Storage (${data.storagePath}).`);
           } else if (data.error && !data.error.includes("Sign in first")) {
-            update({ detail: `Saved locally only — Supabase Storage upload failed: ${data.error}` });
+            appendDetail(`Saved locally only — Supabase Storage upload failed: ${data.error}`);
           }
         } catch {
           // Offline / route unavailable: local save already stands.
@@ -162,7 +229,7 @@ export default function DocumentsPage() {
     <main className="mx-auto max-w-4xl space-y-6 p-6">
       <div>
         <h1 className="text-2xl font-bold">Documents</h1>
-        <p className="mt-1 text-sm text-slate-600">Upload and parse your documents. CSV files are parsed in your browser; PDFs and images are stored as-is because text extraction / OCR needs a server key that is not configured.</p>
+        <p className="mt-1 text-sm text-slate-600">Upload and parse your documents. CSV, XLSX and DOCX files are parsed, PDF text is extracted from the PDF itself, and image text is extracted with OCR in your browser.</p>
       </div>
 
       <Card title="Upload documents" desc="Drag files here or choose them. Accepted: .pdf, .jpg, .jpeg, .png, .webp, .doc, .docx, .xls, .xlsx, .csv — max 10 MB per file.">
@@ -194,7 +261,7 @@ export default function DocumentsPage() {
               ))}
             </ul>
           )}
-          <Note>PDF and image text extraction / OCR is BLOCKED without a server OCR key. Those files are preserved in their original form and no text is invented for them.</Note>
+          <Note>PDF text is extracted from the PDF text layer and image text is extracted with OCR in your browser (English). A scanned PDF without a text layer cannot be read yet — the original is preserved and no text is invented for it.</Note>
         </div>
       </Card>
 

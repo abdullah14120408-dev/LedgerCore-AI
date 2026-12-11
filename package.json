@@ -9,6 +9,8 @@
     "react": "19.1.0",
     "react-dom": "19.1.0",
     "stripe": "^23.3.0",
+    "tesseract.js": "^7.0.0",
+    "unpdf": "^3.0.0",
     "xlsx": "^0.18.5"
   },
   "devDependencies": {
