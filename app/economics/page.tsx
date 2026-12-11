@@ -7,12 +7,16 @@ import { saveCalculation, addReport, logActivity } from "../../lib/store";
 import { summariseText } from "../../lib/ai-engine";
 import DocumentUpload from "../../components/DocumentUpload";
 import { extractedToText } from "../../lib/extract-document";
+import { parseLooseNumber } from "../../lib/extract-values";
+import { parseDelimitedText } from "../../lib/delimited";
 
-/** Numbers from an extraction, only when every value is numeric. */
+/** Numeric values from an extraction, in document order. */
 function numbersFromExtraction(r: { text?: string; rows?: string[][] }): string | null {
-  const cells = r.rows ? r.rows.flat() : (r.text ?? "").split(/[\n,]/);
-  const vals = cells.map((c) => c.trim()).filter(Boolean);
-  if (!vals.length || vals.some((v) => !Number.isFinite(Number(v)))) return null;
+  const cells = r.rows ? r.rows.flat() : (r.text ?? "").split(/[\n,;\t]/);
+  const vals = cells
+    .map((c) => parseLooseNumber(c.trim()))
+    .filter((n): n is number => n !== null);
+  if (!vals.length) return null;
   return vals.join(", ");
 }
 
@@ -38,11 +42,10 @@ function downloadJson(filename: string, data: unknown) {
 }
 
 function parseCsvText(text: string): { headers: string[]; rows: Row[] } {
-  const lines = text.split(/\r?\n/).filter((l) => l.trim() !== "");
-  if (lines.length < 2) throw new Error("CSV needs a header row and at least one data row.");
-  const headers = lines[0].split(",").map((h) => h.trim());
-  const rows = lines.slice(1).map((line) => {
-    const cells = line.split(",");
+  const parsed = parseDelimitedText(text);
+  if (parsed.length < 2) throw new Error("CSV needs a header row and at least one data row.");
+  const headers = parsed[0].map((h) => h.trim());
+  const rows = parsed.slice(1).map((cells) => {
     const row: Row = {};
     headers.forEach((h, i) => { row[h] = (cells[i] ?? "").trim(); });
     return row;
@@ -104,13 +107,13 @@ export default function EconomicsPage() {
         });
       });
       headers.forEach((h) => {
-        const nums = rows.filter((r) => r[h] !== "" && Number.isFinite(Number(r[h]))).map((r) => Number(r[h]));
+        const nums = rows.map((r) => parseLooseNumber(r[h])).filter((n): n is number => n !== null);
         if (nums.length < 3) return;
         const mean = nums.reduce((a, b) => a + b, 0) / nums.length;
         const sd = Math.sqrt(nums.reduce((a, b) => a + (b - mean) ** 2, 0) / nums.length);
         if (sd === 0) return;
         rows.forEach((r, i) => {
-          const n = Number(r[h]);
+          const n = parseLooseNumber(r[h]) ?? NaN;
           if (r[h] !== "" && Number.isFinite(n) && Math.abs(n - mean) > 3 * sd) outliers.push(`Row ${i + 1}, ${h}: ${n} (mean ${round2(mean)}, SD ${round2(sd)})`);
         });
       });
@@ -155,19 +158,19 @@ export default function EconomicsPage() {
   function runForecast() {
     setFcError(""); setFcResult(null);
     try {
-      const values = fcValues.split(",").map((s) => s.trim()).filter((s) => s !== "").map((s) => Number(s));
+      const values = fcValues.replace(/(\d),(\d{3})(?=\D|$)/g, "$1$2").split(/[,;\n]/).map((s) => parseLooseNumber(s.trim())).filter((n): n is number => n !== null);
       if (values.length < 3 || values.some((v) => !Number.isFinite(v))) throw new Error("Enter at least 3 valid comma-separated numbers.");
       if (fcMethod === "linear-regression") {
         const r = linearRegressionForecast(values, 3);
         setFcResult({ forecast: r.forecast, mape: r.mape, note: r.note });
       } else if (fcMethod === "moving-average") {
-        const window = Number(fcWindow);
+        const window = parseLooseNumber(fcWindow) ?? NaN;
         if (!Number.isInteger(window) || window < 1) throw new Error("Window must be a whole number of 1 or more.");
         const ma = movingAverage(values, window);
         const last = ma[ma.length - 1];
         setFcResult({ forecast: [last, last, last], mape: null, note: `Moving average (window ${window}) over ${values.length} points. Forecast repeats the last moving-average value. No MAPE is shown for this method — use linear regression for a train/test MAPE.` });
       } else {
-        const alpha = Number(fcAlpha);
+        const alpha = parseLooseNumber(fcAlpha) ?? NaN;
         const smoothed = exponentialSmoothing(values, alpha);
         const last = smoothed[smoothed.length - 1];
         setFcResult({ forecast: [last, last, last], mape: null, note: `Exponential smoothing (alpha ${alpha}) over ${values.length} points. Forecast repeats the last smoothed value. No MAPE is shown for this method — use linear regression for a train/test MAPE.` });
@@ -234,7 +237,7 @@ export default function EconomicsPage() {
     if (!cmpForm.country.trim() || !cmpForm.indicator.trim() || !cmpForm.value.trim() || !cmpForm.unit.trim() || !cmpForm.currency.trim() || !cmpForm.baseYear.trim() || !cmpForm.period.trim()) {
       setCmpError("Fill in every field for a comparison row."); return;
     }
-    if (!Number.isFinite(Number(cmpForm.value))) { setCmpError("Value must be a number."); return; }
+    if (parseLooseNumber(cmpForm.value) === null) { setCmpError("Value must be a number."); return; }
     setCmpRows((prev) => [...prev, cmpForm]);
     setCmpForm({ country: "", indicator: "", value: "", unit: "", currency: "", baseYear: "", period: "" });
   }
@@ -253,9 +256,9 @@ export default function EconomicsPage() {
     return issues;
   }
   const cmpIssues = comparisonIssues();
-  const cmpFactor = Number(pppFactor);
+  const cmpFactor = parseLooseNumber(pppFactor) ?? NaN;
   const cmpSorted = [...cmpRows]
-    .map((r) => ({ ...r, adjusted: pppOn && Number.isFinite(cmpFactor) ? round2(Number(r.value) * cmpFactor) : Number(r.value) }))
+    .map((r) => ({ ...r, adjusted: pppOn && Number.isFinite(cmpFactor) ? round2((parseLooseNumber(r.value) ?? 0) * cmpFactor) : (parseLooseNumber(r.value) ?? 0) }))
     .sort((a, b) => b.adjusted - a.adjusted);
 
   /* --- 5. Reproducibility & Model Management --- */
@@ -291,7 +294,7 @@ export default function EconomicsPage() {
   function rerunModel(run: ModelRun) {
     setModelError(""); setRerunResult("");
     try {
-      const values = rerunValues.split(",").map((s) => s.trim()).filter((s) => s !== "").map((s) => Number(s));
+      const values = rerunValues.replace(/(\d),(\d{3})(?=\D|$)/g, "$1$2").split(/[,;\n]/).map((s) => parseLooseNumber(s.trim())).filter((n): n is number => n !== null);
       if (values.length < 3 || values.some((v) => !Number.isFinite(v))) throw new Error("Enter at least 3 valid comma-separated values to re-run on.");
       let forecast: number[];
       if (run.method === "linear-regression") {
@@ -444,7 +447,7 @@ export default function EconomicsPage() {
               </div>
             )}
             {cmpRows.length > 0 && cmpIssues.length === 0 && (
-              <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr><th className="border-b px-2 py-1 text-left">Country</th><th className="border-b px-2 py-1 text-left">Indicator</th><th className="border-b px-2 py-1 text-left">Value</th>{pppOn && <th className="border-b px-2 py-1 text-left">PPP-adjusted</th>}<th className="border-b px-2 py-1 text-left">Unit</th><th className="border-b px-2 py-1 text-left">Currency</th><th className="border-b px-2 py-1 text-left">Base year</th><th className="border-b px-2 py-1 text-left">Period</th></tr></thead><tbody>{cmpSorted.map((r, i) => <tr key={`${r.country}-${i}`}><td className="border-b px-2 py-1">{r.country}</td><td className="border-b px-2 py-1">{r.indicator}</td><td className="border-b px-2 py-1">{fmt(Number(r.value))}</td>{pppOn && <td className="border-b px-2 py-1">{fmt(r.adjusted)}</td>}<td className="border-b px-2 py-1">{r.unit}</td><td className="border-b px-2 py-1">{r.currency}</td><td className="border-b px-2 py-1">{r.baseYear}</td><td className="border-b px-2 py-1">{r.period}</td></tr>)}</tbody></table><p className="mt-2 text-xs text-slate-500">Sorted by value (PPP-adjusted value when the PPP toggle is on), highest first.</p></div>
+              <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr><th className="border-b px-2 py-1 text-left">Country</th><th className="border-b px-2 py-1 text-left">Indicator</th><th className="border-b px-2 py-1 text-left">Value</th>{pppOn && <th className="border-b px-2 py-1 text-left">PPP-adjusted</th>}<th className="border-b px-2 py-1 text-left">Unit</th><th className="border-b px-2 py-1 text-left">Currency</th><th className="border-b px-2 py-1 text-left">Base year</th><th className="border-b px-2 py-1 text-left">Period</th></tr></thead><tbody>{cmpSorted.map((r, i) => <tr key={`${r.country}-${i}`}><td className="border-b px-2 py-1">{r.country}</td><td className="border-b px-2 py-1">{r.indicator}</td><td className="border-b px-2 py-1">{fmt(parseLooseNumber(r.value) ?? 0)}</td>{pppOn && <td className="border-b px-2 py-1">{fmt(r.adjusted)}</td>}<td className="border-b px-2 py-1">{r.unit}</td><td className="border-b px-2 py-1">{r.currency}</td><td className="border-b px-2 py-1">{r.baseYear}</td><td className="border-b px-2 py-1">{r.period}</td></tr>)}</tbody></table><p className="mt-2 text-xs text-slate-500">Sorted by value (PPP-adjusted value when the PPP toggle is on), highest first.</p></div>
             )}
             {cmpRows.length === 0 && <Note>Add at least two rows to compare countries.</Note>}
           </div>

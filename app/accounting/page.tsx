@@ -15,7 +15,10 @@ import { saveCalculation, getClients, saveClients } from "../../lib/store";
 import type { ClientProfile } from "../../lib/store";
 import DocumentUpload from "../../components/DocumentUpload";
 import { extractedToText } from "../../lib/extract-document";
-import { extractNamedValues, FINANCIAL_ALIASES } from "../../lib/extract-values";
+import { extractNamedValues, parseLooseNumber, FINANCIAL_ALIASES } from "../../lib/extract-values";
+import { parseTransactionLines } from "../../lib/transactions";
+import BankReconCaseSection, { type BankReconCaseInput } from "../../components/BankReconCase";
+import { parseBankReconciliationCase, isBankReconCase } from "../../lib/bank-reconciliation";
 
 const TOOLS = [
   { id: "categorise", label: "Transaction Categorisation" },
@@ -43,29 +46,7 @@ type CatRow = { txn: Txn; category: string; confidence: "high" | "medium" | "low
 type InvoiceLine = { desc: string; qty: string; unitPrice: string; taxPct: string };
 
 function parseTxnLines(text: string): { txns: Txn[]; errors: string[] } {
-  const txns: Txn[] = [];
-  const errors: string[] = [];
-  text.split("\n").forEach((raw, i) => {
-    const line = raw.trim();
-    if (!line) return;
-    const parts = line.split(",").map((p) => p.trim());
-    if (parts.length < 3) {
-      errors.push(`Line ${i + 1}: expected "date,description,amount".`);
-      return;
-    }
-    const amount = Number(parts[parts.length - 1]);
-    if (!Number.isFinite(amount)) {
-      errors.push(`Line ${i + 1}: amount is not a number.`);
-      return;
-    }
-    txns.push({
-      id: `txn-${i}-${parts[0]}-${amount}`,
-      date: parts[0],
-      description: parts.slice(1, -1).join(", "),
-      amount,
-    });
-  });
-  return { txns, errors };
+  return parseTransactionLines(text, "txn");
 }
 
 function findDuplicates(txns: Txn[]): Set<string> {
@@ -123,6 +104,7 @@ export default function AccountingPage() {
   const [reconError, setReconError] = useState("");
   const [recon, setRecon] = useState<ReturnType<typeof matchTransactions> | null>(null);
   const [reconTotals, setReconTotals] = useState<{ adjustedBank: number; adjustedBooks: number } | null>(null);
+  const [reconCase, setReconCase] = useState<BankReconCaseInput>(null);
 
   const runReconcile = () => {
     setReconError("");
@@ -138,9 +120,9 @@ export default function AccountingPage() {
     }
     const res = matchTransactions(bank.txns, books.txns);
     setRecon(res);
-    const bb = Number(bankBalance);
-    const kb = Number(bookBalance);
-    if (Number.isFinite(bb) && Number.isFinite(kb)) {
+    const bb = parseLooseNumber(bankBalance);
+    const kb = parseLooseNumber(bookBalance);
+    if (bb !== null && kb !== null) {
       // Unmatched book items are timing differences (outstanding / in transit);
       // unmatched bank items are adjustments to the book balance.
       const unmatchedBooksSum = res.unmatchedBooks.reduce((s, t) => s + t.amount, 0);
@@ -165,7 +147,7 @@ export default function AccountingPage() {
       setInvResult(null);
       return;
     }
-    const lines = invLines.map((l) => ({ qty: Number(l.qty), unitPrice: Number(l.unitPrice), taxRatePercent: Number(l.taxPct || "0") }));
+    const lines = invLines.map((l) => ({ qty: parseLooseNumber(l.qty) ?? NaN, unitPrice: parseLooseNumber(l.unitPrice) ?? NaN, taxRatePercent: parseLooseNumber(l.taxPct || "0") ?? 0 }));
     if (lines.some((l) => !Number.isFinite(l.qty) || l.qty <= 0 || !Number.isFinite(l.unitPrice) || l.unitPrice < 0)) {
       setInvError("Each line needs a quantity above 0 and a unit price of 0 or more.");
       setInvResult(null);
@@ -257,9 +239,9 @@ export default function AccountingPage() {
     const missing = Object.entries(vals)
       .filter(([, v]) => v.trim() === "")
       .map(([k]) => k);
-    const num = (v: string) => Number(v);
+    const num = (v: string) => parseLooseNumber(v) ?? 0;
     const nums = [fsRevenue, fsCogs, fsOpex, fsAssets, fsLiab, fsEquity, fsCfOp, fsCfInv, fsCfFin];
-    if (nums.some((v) => v.trim() !== "" && !Number.isFinite(Number(v)))) {
+    if (nums.some((v) => v.trim() !== "" && parseLooseNumber(v) === null)) {
       setFsError("All entered figures must be numbers.");
       setFsResult(null);
       return;
@@ -293,8 +275,8 @@ export default function AccountingPage() {
       setTaxResult(null);
       return;
     }
-    const income = Number(taxIncome);
-    if (!Number.isFinite(income) || income < 0) {
+    const income = parseLooseNumber(taxIncome);
+    if (income === null || income < 0) {
       setTaxError("Enter a taxable income of 0 or more.");
       setTaxResult(null);
       return;
@@ -302,16 +284,17 @@ export default function AccountingPage() {
     const brackets: TaxBracket[] = [];
     const lines = taxBracketsText.split("\n").map((l) => l.trim()).filter(Boolean);
     for (let i = 0; i < lines.length; i++) {
-      const parts = lines[i].split(",").map((p) => p.trim());
+      const lastComma = lines[i].lastIndexOf(",");
+      const parts = lastComma < 0 ? [lines[i]] : [lines[i].slice(0, lastComma).trim(), lines[i].slice(lastComma + 1).trim()];
       if (parts.length < 2) {
         setTaxError(`Bracket line ${i + 1}: expected "upTo,ratePercent" (leave upTo blank or write "above" for the top bracket).`);
         setTaxResult(null);
         return;
       }
       const upToRaw = parts[0].toLowerCase();
-      const upTo = upToRaw === "" || upToRaw === "above" || upToRaw === "inf" || upToRaw === "infinity" ? null : Number(parts[0]);
-      const rate = Number(parts[1]);
-      if ((upTo !== null && (!Number.isFinite(upTo) || upTo <= 0)) || !Number.isFinite(rate) || rate < 0 || rate > 100) {
+      const upTo = upToRaw === "" || upToRaw === "above" || upToRaw === "inf" || upToRaw === "infinity" ? null : parseLooseNumber(parts[0]);
+      const rate = parseLooseNumber(parts[1]);
+      if ((upTo !== null && upTo <= 0) || rate === null || rate < 0 || rate > 100 || (upToRaw !== "" && upToRaw !== "above" && upToRaw !== "inf" && upToRaw !== "infinity" && upTo === null)) {
         setTaxError(`Bracket line ${i + 1}: upTo must be a positive number (or blank for the top bracket) and rate must be 0–100.`);
         setTaxResult(null);
         return;
@@ -334,8 +317,8 @@ export default function AccountingPage() {
 
   const runAudit = () => {
     setAuditError("");
-    const threshold = Number(auditThreshold);
-    if (!Number.isFinite(threshold) || threshold <= 0) {
+    const threshold = parseLooseNumber(auditThreshold);
+    if (threshold === null || threshold <= 0) {
       setAuditError("Enter a threshold amount above 0.");
       setAuditRows(null);
       return;
@@ -533,7 +516,17 @@ export default function AccountingPage() {
       {tab === "reconciliation" && (
         <Card title="Bank Reconciliation" desc="Paste the same line format (date,description,amount) for the bank statement and for the books. Matches are exact amounts within 3 days.">
           <div className="space-y-4">
-            <DocumentUpload label="Upload a bank statement to extract its transactions" onExtracted={(r) => {
+            <DocumentUpload label="Upload a bank statement or reconciliation case document" onExtracted={(r) => {
+              const caseData = parseBankReconciliationCase(extractedToText(r));
+              if (isBankReconCase(caseData)) {
+                // Narrative case: fill the Adjusted Cash Book / BRS
+                // fields and calculate — never dump prose into the
+                // transaction boxes (that caused validation errors).
+                setReconCase({ data: caseData, nonce: Date.now() });
+                if (caseData.bankStatementBalance !== undefined) setBankBalance(String(caseData.bankStatementBalance));
+                if (caseData.cashBookBalance !== undefined) setBookBalance(String(caseData.cashBookBalance));
+                return;
+              }
               setBankText(extractedToText(r));
               const v = extractNamedValues(r, {
                 bankBalance: ["bank statement ending balance", "stated bank balance", "bank ending balance", "bank balance", "closing balance", "ending balance"],
@@ -554,8 +547,9 @@ export default function AccountingPage() {
               <Num label="Bank statement ending balance" value={bankBalance} onChange={setBankBalance} />
               <Num label="Book ending balance" value={bookBalance} onChange={setBookBalance} />
             </div>
+            <BankReconCaseSection input={reconCase} />
             <button className={btnCls} onClick={runReconcile}>
-              Reconcile
+              Reconcile transactions
             </button>
             <ErrorBox msg={reconError} />
             {recon && (
@@ -779,7 +773,7 @@ export default function AccountingPage() {
                 <div>
                   <h3 className="font-semibold">Income Statement</h3>
                   <div className="mt-2 grid gap-3 sm:grid-cols-3">
-                    <Result label="Revenue" value={fmt(Number(fsRevenue || "0"))} />
+                    <Result label="Revenue" value={fmt(parseLooseNumber(fsRevenue) ?? 0)} />
                     <Result label="Gross profit" value={fmt(fsResult.grossProfit)} />
                     <Result label="Net income" value={fmt(fsResult.netIncome)} />
                   </div>

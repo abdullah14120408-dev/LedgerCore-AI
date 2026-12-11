@@ -36,13 +36,20 @@ import { analyseFigures, summariseText } from "../../lib/ai-engine";
 import EmiCalculator from "../../components/EmiCalculator";
 import DocumentUpload from "../../components/DocumentUpload";
 import { extractedToText } from "../../lib/extract-document";
-import { extractNamedValues, FINANCIAL_ALIASES } from "../../lib/extract-values";
+import { extractNamedValues, extractNamedValuesDetailed, parseLooseNumber, FINANCIAL_ALIASES } from "../../lib/extract-values";
+import { parseTransactionLines } from "../../lib/transactions";
+import BankReconCaseSection, { type BankReconCaseInput } from "../../components/BankReconCase";
+import { parseBankReconciliationCase, isBankReconCase } from "../../lib/bank-reconciliation";
 
-/** Numbers from an extraction, only when every value is numeric. */
+/** Numeric values from an extraction, in document order. Label cells
+ * and other text are skipped, so a labelled table still fills a
+ * history field with its figures. */
 function numbersFromExtraction(r: { text?: string; rows?: string[][] }): string | null {
-  const cells = r.rows ? r.rows.flat() : (r.text ?? "").split(/[\n,]/);
-  const vals = cells.map((c) => c.trim()).filter(Boolean);
-  if (!vals.length || vals.some((v) => !Number.isFinite(Number(v)))) return null;
+  const cells = r.rows ? r.rows.flat() : (r.text ?? "").split(/[\n,;\t]/);
+  const vals = cells
+    .map((c) => parseLooseNumber(c.trim()))
+    .filter((n): n is number => n !== null);
+  if (!vals.length) return null;
   return vals.join(", ");
 }
 import DepreciationCalculator from "../../components/DepreciationCalculator";
@@ -54,11 +61,15 @@ function errMsg(e: unknown): string {
 }
 
 function parseNumberList(text: string, label: string): number[] {
-  const parts = text.split(",").map((s) => s.trim()).filter(Boolean);
+  // Values may be separated by commas, semicolons or new lines, and may
+  // themselves contain thousands commas ("1,250,000, 900,000"), currency
+  // or accounting parentheses. Grouped numbers are rejoined first.
+  const cleaned = text.replace(/(\d),(\d{3})(?=\D|$)/g, "$1$2");
+  const parts = cleaned.split(/[,;\n]/).map((s) => s.trim()).filter(Boolean);
   if (parts.length === 0) throw new Error(`Enter at least one ${label} value, separated by commas.`);
   return parts.map((p) => {
-    const n = Number(p);
-    if (!Number.isFinite(n)) throw new Error(`"${p}" is not a valid number in ${label}.`);
+    const n = parseLooseNumber(p);
+    if (n === null) throw new Error(`"${p}" is not a valid number in ${label}.`);
     return n;
   });
 }
@@ -66,8 +77,8 @@ function parseNumberList(text: string, label: string): number[] {
 /** Blank string -> undefined; non-numeric -> throws. */
 function optNum(s: string, label: string): number | undefined {
   if (s.trim() === "") return undefined;
-  const n = Number(s);
-  if (!Number.isFinite(n)) throw new Error(`${label} must be a number.`);
+  const n = parseLooseNumber(s);
+  if (n === null) throw new Error(`${label} must be a number.`);
   return n;
 }
 
@@ -82,22 +93,10 @@ function numOrZero(s: string, label: string): number {
 }
 
 function parseTxns(text: string, prefix: string): Txn[] {
-  const lines = text.split("\n").map((l) => l.trim()).filter(Boolean);
-  if (lines.length === 0) throw new Error("Enter at least one transaction, one per line.");
-  return lines.map((line, i) => {
-    const first = line.indexOf(",");
-    const last = line.lastIndexOf(",");
-    if (first < 0 || last <= first) {
-      throw new Error(`Line ${i + 1} must be: date,description,amount — got "${line}".`);
-    }
-    const date = line.slice(0, first).trim();
-    const description = line.slice(first + 1, last).trim();
-    const amount = Number(line.slice(last + 1).trim());
-    if (Number.isNaN(new Date(date).getTime())) throw new Error(`Line ${i + 1}: "${date}" is not a valid date.`);
-    if (!description) throw new Error(`Line ${i + 1}: description is missing.`);
-    if (!Number.isFinite(amount)) throw new Error(`Line ${i + 1}: amount is not a valid number.`);
-    return { id: `${prefix}-${i + 1}`, date, description, amount };
-  });
+  const { txns, errors } = parseTransactionLines(text, prefix);
+  if (errors.length) throw new Error(errors.join(" "));
+  if (!txns.length) throw new Error("Enter at least one transaction, one per line.");
+  return txns;
 }
 
 function SaveButton({
@@ -228,8 +227,8 @@ function ExtractorTool({ onSaved }: { onSaved: () => void }) {
           valueText += parts[consumed];
           consumed += 1;
         }
-        const value = Number(valueText.replace(/^(?:rs\.?|pkr|usd|\$)\s*/i, "").replace(/\/-$/, ""));
-        if (!Number.isFinite(value)) return;
+        const value = parseLooseNumber(valueText.replace(/\/-$/, ""));
+        if (value === null) return;
         const field = normaliseField(parts[0]);
         if (!map.has(field)) {
           map.set(field, { field, value, source: parts.slice(consumed).join(",") || "CSV paste" });
@@ -267,7 +266,8 @@ function ExtractorTool({ onSaved }: { onSaved: () => void }) {
         onNoText={(detail) => setNotice(`No values could be filled from that file. ${detail}`)}
         onExtracted={(r) => {
           setCsv(extractedToText(r));
-          const v = extractNamedValues(r, FINANCIAL_ALIASES);
+          const detailed = extractNamedValuesDetailed(r, FINANCIAL_ALIASES);
+          const v = detailed.values;
           if (v.revenue) setRevenue(v.revenue);
           if (v.expenses) setExpenses(v.expenses);
           if (v.assets) setAssets(v.assets);
@@ -282,9 +282,12 @@ function ExtractorTool({ onSaved }: { onSaved: () => void }) {
               ["Equity", v.equity],
             ] as [string, string | undefined][]
           ).filter(([, val]) => val);
+          const ambiguous = Object.entries(detailed.ambiguities)
+            .map(([k, others]) => `${k} also appears as ${others.join(", ")}`)
+            .join("; ");
           setNotice(
             filled.length
-              ? `Filled from ${r.fileName}: ${filled.map(([k, val]) => `${k} ${val}`).join(", ")}. Check the boxes below, then click Extract data.`
+              ? `Filled from ${r.fileName}: ${filled.map(([k, val]) => `${k} ${val}`).join(", ")}.${ambiguous ? ` Note: the document contains other values (${ambiguous}) — the total/final figure was used; check it matches your document.` : ""} Check the boxes below, then click Extract data.`
               : `Read ${r.fileName}, but no Revenue / Expenses / Assets / Liabilities / Equity values were found in it, so the boxes below were left as they were. The extracted text is in the box below — you can type the figures manually.`,
           );
         }}
@@ -564,6 +567,7 @@ function ReconTool({ onSaved }: { onSaved: () => void }) {
   const [bookBalance, setBookBalance] = useState("");
   const [error, setError] = useState("");
   const [result, setResult] = useState<ReconResult | null>(null);
+  const [reconCase, setReconCase] = useState<BankReconCaseInput>(null);
 
   const run = () => {
     try {
@@ -614,7 +618,14 @@ function ReconTool({ onSaved }: { onSaved: () => void }) {
 
   return (
     <Card title="Reconciliation" desc="Match bank transactions against book transactions. A match needs the same amount and a date within 3 days. One transaction per line: date,description,amount.">
-      <DocumentUpload label="Upload a bank statement to extract its transactions" onExtracted={(r) => {
+      <DocumentUpload label="Upload a bank statement or reconciliation case document" onExtracted={(r) => {
+        const caseData = parseBankReconciliationCase(extractedToText(r));
+        if (isBankReconCase(caseData)) {
+          setReconCase({ data: caseData, nonce: Date.now() });
+          if (caseData.bankStatementBalance !== undefined) setBankBalance(String(caseData.bankStatementBalance));
+          if (caseData.cashBookBalance !== undefined) setBookBalance(String(caseData.cashBookBalance));
+          return;
+        }
         setBankText(extractedToText(r));
         const v = extractNamedValues(r, {
           bankBalance: ["stated bank balance", "bank statement ending balance", "bank ending balance", "bank balance", "closing balance", "ending balance"],
@@ -633,8 +644,11 @@ function ReconTool({ onSaved }: { onSaved: () => void }) {
         <Num label="Stated bank balance" value={bankBalance} onChange={setBankBalance} />
         <Num label="Stated book balance" value={bookBalance} onChange={setBookBalance} />
       </div>
+      <div className="mt-4">
+        <BankReconCaseSection input={reconCase} />
+      </div>
       <div className="mt-4 flex gap-3">
-        <button type="button" className={btnCls} onClick={run}>Reconcile</button>
+        <button type="button" className={btnCls} onClick={run}>Reconcile transactions</button>
         <button type="button" className={btnGhostCls} onClick={() => { setBankText(""); setBookText(""); setBankBalance(""); setBookBalance(""); setResult(null); setError(""); }}>Clear</button>
       </div>
       <ErrorBox msg={error} />
@@ -874,10 +888,9 @@ function CashFlowTool({ onSaved }: { onSaved: () => void }) {
     try {
       const inList = parseNumberList(inflows, "inflows");
       const outList = parseNumberList(outflows, "outflows");
-      if (inList.some((n) => n < 0) || outList.some((n) => n < 0)) {
-        throw new Error("Enter inflows and outflows as positive amounts.");
-      }
-      setResult(cashFlowSummary(inList, outList));
+      // Extracted outflows often arrive as negatives "(400,000)";
+      // their magnitude is the outflow, not a validation error.
+      setResult(cashFlowSummary(inList.map(Math.abs), outList.map(Math.abs)));
       setError("");
     } catch (e) {
       setError(errMsg(e));

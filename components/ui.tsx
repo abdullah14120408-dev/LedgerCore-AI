@@ -1,5 +1,6 @@
 "use client";
 import type { ReactNode } from "react";
+import { parseLooseNumber } from "../lib/extract-values";
 export const fmt = (n: number) => n.toLocaleString("en-PK", { maximumFractionDigits: 2, minimumFractionDigits: 2 });
 export const inputCls = "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-inner shadow-slate-100 transition placeholder:text-slate-400 focus:border-[#0f6cbd] focus:outline-none focus:ring-4 focus:ring-[#0f6cbd]/15 dark:border-slate-700 dark:bg-[#0d1521] dark:text-slate-100 dark:shadow-none dark:placeholder:text-slate-500 dark:focus:border-teal-400 dark:focus:ring-teal-400/15";
 export const btnCls = "rounded-lg bg-gradient-to-b from-[#1273c4] to-[#0b4f8a] px-4 py-2 text-sm font-semibold tracking-wide text-white shadow-sm shadow-[#0b4f8a]/30 transition hover:from-[#1780d6] hover:to-[#0f5fa3] focus:outline-none focus:ring-4 focus:ring-[#0f6cbd]/25 disabled:opacity-50 disabled:hover:translate-y-0 dark:from-[#0f6cbd] dark:to-[#0a3d6b] dark:shadow-black/40";
@@ -17,5 +18,20 @@ export function ErrorBox({ msg }: { msg: string }) { return msg ? <p className="
 export function Note({ children }: { children: ReactNode }) { return <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-400/30 dark:bg-amber-950/40 dark:text-amber-200">{children}</p>; }
 export function Num({ label, value, onChange, step }: { label: string; value: string; onChange: (v: string) => void; step?: string }) {
   void step;
-  return <Field label={label}><input className={inputCls} type="text" inputMode="decimal" autoComplete="off" placeholder="e.g. 1250000" value={value} onChange={(e) => onChange(e.target.value.replace(/[,\s]/g, ""))} /></Field>;
+  // Accept whatever format a document or user supplies — commas,
+  // spaces, currency, accounting parentheses "(20,000)", "12.5 lakh",
+  // "12%" — and normalise complete values to a plain number so the
+  // tool never rejects an extracted figure as "not a number".
+  const handle = (raw: string) => {
+    const t = raw.trim();
+    if (/[a-zA-Z$€£₹()%/-]/.test(t) && !/^-?\d*\.?\d*$/.test(t)) {
+      const parsed = parseLooseNumber(t);
+      if (parsed !== null) {
+        onChange(String(parsed));
+        return;
+      }
+    }
+    onChange(raw.replace(/[,\s]/g, ""));
+  };
+  return <Field label={label}><input className={inputCls} type="text" inputMode="decimal" autoComplete="off" placeholder="e.g. 1250000" value={value} onChange={(e) => handle(e.target.value)} /></Field>;
 }

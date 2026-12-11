@@ -4,7 +4,8 @@
 // is extracted from the PDF text layer with unpdf
 // (lib/parse-documents.ts) and image OCR runs in the browser with
 // tesseract.js (app/documents/page.tsx), both without any API key.
-// What remains unavailable is OCR of scanned PDFs (no text layer).
+// Scanned PDFs are OCR'd in the BROWSER (pdf.js render + tesseract.js,
+// lib/extract-document.ts), so no server provider is needed for them.
 // To enable that on the server, the owner must choose a provider and
 // set OCR_PROVIDER plus OCR_API_KEY (server only) in Vercel, then
 // implement the provider call in extractText() below. Until then every
@@ -21,7 +22,7 @@ export function ocrStatus(): { configured: boolean; reason: string } {
     return {
       configured: false,
       reason:
-        "No server OCR provider is configured, so scanned PDFs without a text layer cannot be OCR'd on the server. PDF text-layer extraction and browser image OCR work without a key.",
+        "No server OCR provider is configured. Scanned PDFs and images are OCR'd in the browser instead (lib/extract-document.ts), without any key.",
     };
   }
   return {

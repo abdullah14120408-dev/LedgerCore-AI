@@ -8,7 +8,8 @@ import { useRef, useState } from "react";
 import type { ChangeEvent, DragEvent } from "react";
 import { btnGhostCls, ErrorBox } from "./ui";
 import {
-  ACCEPTED_EXTENSIONS,
+  ACCEPT_ATTR,
+  MAX_FILE_MB,
   extractDocument,
   validateUploadFile,
   type ExtractedDocument,
@@ -78,9 +79,9 @@ export default function DocumentUpload({
     <div className="mb-4 rounded-xl border border-blue-100 bg-blue-50/60 p-4">
       <p className="text-sm font-semibold">{label}</p>
       <p className="mt-1 text-xs text-slate-500">
-        PDF, image (OCR in your browser), Excel, Word or CSV — max 10 MB. The extracted
-        data appears below; a scanned PDF without a text layer cannot be read yet and no
-        text is invented for it.
+        PDF (including scanned — OCR in your browser), image, Excel, Word, CSV, TSV or
+        TXT — max {MAX_FILE_MB} MB. Big files are read in your browser; extracted data
+        appears below and fills the fields. Nothing is invented.
       </p>
       <div
         onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
@@ -95,7 +96,7 @@ export default function DocumentUpload({
         ref={inputRef}
         className="hidden"
         type="file"
-        accept={ACCEPTED_EXTENSIONS.join(",")}
+        accept={ACCEPT_ATTR}
         onChange={onInputChange}
       />
       <button type="button" className={`${btnGhostCls} mt-3`} onClick={() => inputRef.current?.click()}>

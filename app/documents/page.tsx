@@ -6,10 +6,11 @@ import { getDocuments, addDocument } from "../../lib/store";
 import type { DocRecord } from "../../lib/store";
 import { checkUsage, incrementUsage } from "../../lib/usage";
 import {
-  ACCEPTED_EXTENSIONS as ACCEPTED,
-  MAX_FILE_BYTES as MAX_BYTES,
+  ACCEPT_ATTR,
+  MAX_FILE_MB,
   extOf,
   extractDocument,
+  validateUploadFile,
 } from "../../lib/extract-document";
 
 type FileStatus = "queued" | "reading" | "parsed" | "failed";
@@ -32,16 +33,9 @@ export default function DocumentsPage() {
     if (!list.length) return;
     for (const file of list) {
       const ext = extOf(file.name);
-      if (!ACCEPTED.includes(ext)) {
-        setUploads((prev) => [...prev, { name: file.name, size: file.size, type: ext || "unknown", status: "failed", detail: `Unsupported file type "${ext}". Accepted: ${ACCEPTED.join(", ")}`, rowCount: null, preview: [] }]);
-        continue;
-      }
-      if (file.size > MAX_BYTES) {
-        setUploads((prev) => [...prev, { name: file.name, size: file.size, type: ext, status: "failed", detail: `File is ${(file.size / 1024 / 1024).toFixed(2)} MB — the limit is 10 MB per file.`, rowCount: null, preview: [] }]);
-        continue;
-      }
-      if (file.size === 0) {
-        setUploads((prev) => [...prev, { name: file.name, size: file.size, type: ext, status: "failed", detail: "File is empty.", rowCount: null, preview: [] }]);
+      const invalid = validateUploadFile(file);
+      if (invalid) {
+        setUploads((prev) => [...prev, { name: file.name, size: file.size, type: ext || "unknown", status: "failed", detail: invalid, rowCount: null, preview: [] }]);
         continue;
       }
       const usage = checkUsage("documents");
@@ -124,7 +118,7 @@ export default function DocumentsPage() {
         <p className="mt-1 text-sm text-slate-600">Upload and parse your documents. CSV, XLSX and DOCX files are parsed, PDF text is extracted from the PDF itself, and image text is extracted with OCR in your browser.</p>
       </div>
 
-      <Card title="Upload documents" desc="Drag files here or choose them. Accepted: .pdf, .jpg, .jpeg, .png, .webp, .doc, .docx, .xls, .xlsx, .csv — max 10 MB per file.">
+      <Card title="Upload documents" desc={`Drag files here or choose them. Accepted: PDF (including scanned), images, Excel, Word, CSV, TSV, TXT — max ${MAX_FILE_MB} MB per file. Large files are read in your browser.`}>
         <div className="space-y-4">
           <div
             onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
@@ -136,7 +130,7 @@ export default function DocumentsPage() {
             <p className="font-semibold">Drop files here, or click to choose files</p>
             <p className="mt-1 text-slate-500">Multiple files allowed. Upload progress is not simulated — each file shows its real state: queued, reading, parsed or failed.</p>
           </div>
-          <input ref={inputRef} className="hidden" type="file" multiple accept={ACCEPTED.join(",")} onChange={onInputChange} />
+          <input ref={inputRef} className="hidden" type="file" multiple accept={ACCEPT_ATTR} onChange={onInputChange} />
           <button className={btnGhostCls} onClick={() => inputRef.current?.click()}>Choose files</button>
           <ErrorBox msg={error} />
           {uploads.length > 0 && (
@@ -153,7 +147,7 @@ export default function DocumentsPage() {
               ))}
             </ul>
           )}
-          <Note>PDF text is extracted from the PDF text layer and image text is extracted with OCR in your browser (English). A scanned PDF without a text layer cannot be read yet — the original is preserved and no text is invented for it.</Note>
+          <Note>PDFs are read in your browser — text layer first, and scanned PDFs are OCR'd page by page (English, first 10 pages). Images are OCR'd too. No text is ever invented for a file that cannot be read.</Note>
         </div>
       </Card>
 

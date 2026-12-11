@@ -10,7 +10,7 @@ import {
   getServerUser,
 } from "../../../../lib/supabase-server";
 
-const MAX_BYTES = 10 * 1024 * 1024;
+const MAX_BYTES = 25 * 1024 * 1024;
 
 function safeName(name: string): string {
   return name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 120) || "file";
@@ -38,7 +38,7 @@ export async function POST(req: Request) {
   }
   if (file.size === 0 || file.size > MAX_BYTES) {
     return NextResponse.json(
-      { error: "File must be non-empty and at most 10 MB." },
+      { error: `File must be non-empty and at most 25 MB (this one is ${(file.size / 1024 / 1024).toFixed(2)} MB).` },
       { status: 400 }
     );
   }

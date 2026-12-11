@@ -2,48 +2,72 @@
 // Runs only on the server (API route), so real binary parsing replaces
 // the old browser behaviour of reading .xlsx/.docx files as plain text.
 // PDF text is extracted from the PDF's own text layer with unpdf (no
-// API key needed). Scanned PDFs with no text layer return empty text —
-// OCR of scanned PDFs is not available (see lib/ocr.ts); image OCR
-// runs in the browser with tesseract.js (app/documents/page.tsx).
+// API key needed). Scanned PDFs with no text layer return empty text
+// here; the browser path (lib/extract-document.ts) renders and OCRs
+// them with pdf.js + tesseract.js.
 import * as XLSX from "xlsx";
 import mammoth from "mammoth";
 import { extractText, extractTextItems } from "unpdf";
+import { parseDelimitedText } from "./delimited.ts";
 
 export type ParsedDocument =
   | { format: "xlsx"; rows: string[][]; sheetName: string }
   | { format: "docx"; text: string }
   | { format: "csv"; rows: string[][] }
+  | { format: "text"; text: string; rows: string[][] }
   | { format: "pdf"; text: string; totalPages: number };
 
 export function parseXlsx(buffer: Buffer): ParsedDocument {
-  const workbook = XLSX.read(buffer, { type: "buffer" });
-  const sheetName = workbook.SheetNames[0];
-  if (!sheetName) throw new Error("The spreadsheet has no sheets.");
-  const sheet = workbook.Sheets[sheetName];
-  const rows = XLSX.utils.sheet_to_json<string[]>(sheet, {
-    header: 1,
-    defval: "",
-    raw: false,
-  }) as string[][];
-  return {
-    format: "xlsx",
-    rows: rows.map((r) => (Array.isArray(r) ? r.map(String) : [String(r)])),
-    sheetName,
-  };
+  let workbook;
+  try {
+    workbook = XLSX.read(buffer, { type: "buffer" });
+  } catch {
+    throw new Error("This Excel file could not be read — it may be corrupt or password-protected.");
+  }
+  if (!workbook.SheetNames.length) throw new Error("The spreadsheet has no sheets.");
+  // Every sheet is read, not just the first — figures are often on a
+  // later sheet, and reading only sheet 1 silently gave wrong results.
+  const rows: string[][] = [];
+  for (const sheetName of workbook.SheetNames) {
+    const sheet = workbook.Sheets[sheetName];
+    const sheetRows = XLSX.utils.sheet_to_json<string[]>(sheet, {
+      header: 1,
+      defval: "",
+      raw: false,
+    }) as string[][];
+    if (workbook.SheetNames.length > 1) rows.push([`Sheet: ${sheetName}`]);
+    for (const r of sheetRows) {
+      const cells = (Array.isArray(r) ? r.map(String) : [String(r)]);
+      if (cells.some((c) => c.trim() !== "")) rows.push(cells);
+    }
+  }
+  if (!rows.length) throw new Error("The spreadsheet contains no data rows.");
+  return { format: "xlsx", rows, sheetName: workbook.SheetNames.join(", ") };
 }
 
 export async function parseDocx(buffer: Buffer): Promise<ParsedDocument> {
-  const result = await mammoth.extractRawText({ buffer });
-  return { format: "docx", text: result.value };
+  try {
+    const result = await mammoth.extractRawText({ buffer });
+    if (!result.value.trim()) throw new Error("empty");
+    return { format: "docx", text: result.value };
+  } catch {
+    throw new Error("This Word file could not be read — it may be corrupt, password-protected, or an old .doc file renamed to .docx.");
+  }
 }
 
 export function parseCsvText(text: string): ParsedDocument {
-  const rows = text
-    .split(/\r?\n/)
-    .filter((l) => l.trim() !== "")
-    .map((l) => l.split(",").map((c) => c.trim()));
-  if (!rows.length) throw new Error("File is empty — no rows to parse.");
-  return { format: "csv", rows };
+  return { format: "csv", rows: parseDelimitedText(text) };
+}
+
+export function parsePlainText(text: string): ParsedDocument {
+  if (!text.trim()) throw new Error("File is empty — no text to read.");
+  let rows: string[][] = [];
+  try {
+    rows = parseDelimitedText(text);
+  } catch {
+    rows = [];
+  }
+  return { format: "text", text, rows };
 }
 
 // Extracts the text layer of a PDF. A scanned PDF has no text layer,

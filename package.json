@@ -6,6 +6,7 @@
     "@supabase/supabase-js": "^2.45.0",
     "mammoth": "^1.13.1",
     "next": "^15.5.9",
+    "pdfjs-dist": "^6.5.438",
     "react": "19.1.0",
     "react-dom": "19.1.0",
     "stripe": "^23.3.0",
@@ -28,7 +29,7 @@
     "dev": "next dev",
     "lint": "next lint",
     "start": "next start",
-    "test": "node scripts/test-formulas.mjs"
+    "test": "node scripts/test-formulas.mjs && node scripts/test-extraction.mjs"
   },
   "version": "0.1.0"
 }
