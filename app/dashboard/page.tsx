@@ -52,7 +52,7 @@ export default function DashboardPage() {
   return (
     <div className="space-y-8">
       <header>
-        <h1 className="text-3xl font-extrabold text-[#0a0a0f]">Dashboard</h1>
+        <h1 className="text-3xl font-extrabold text-[#0a0a0f] dark:text-slate-100">Dashboard</h1>
         <p className="mt-1 text-slate-600">
           Everything here is computed from your real saved data — nothing is
           made up. Current plan:{" "}
@@ -72,7 +72,7 @@ export default function DashboardPage() {
             key={s.label}
             className={`rounded-2xl border border-slate-200/90 bg-white shadow-[0_4px_20px_rgba(10,10,15,0.08)] transition hover:-translate-y-0.5 hover:shadow-[0_10px_28px_rgba(10,10,15,0.12)] p-5 ${s.bar}`}
           >
-            <p className="text-3xl font-bold tracking-tight text-[#0a0a0f]">{s.value}</p>
+            <p className="text-3xl font-bold tracking-tight tabular-nums text-[#0a0a0f] dark:text-slate-100">{s.value}</p>
             <p className="mt-1 text-sm font-medium text-slate-500">{s.label}</p>
           </div>
         ))}

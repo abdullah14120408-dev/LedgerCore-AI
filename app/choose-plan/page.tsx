@@ -19,14 +19,14 @@ const PLAN_STYLES: Record<string, { card: string; badge: string; button: string;
   FREE: {
     card: "border-t-2 border-t-slate-400 bg-white",
     badge: "bg-slate-700 text-white",
-    button: "bg-zinc-900 text-white shadow-black/20 hover:bg-zinc-800",
-    price: "text-zinc-900",
+    button: "bg-zinc-900 text-white shadow-black/20 hover:bg-zinc-800 dark:bg-slate-700 dark:hover:bg-slate-600",
+    price: "text-zinc-900 dark:text-slate-100",
   },
   PRO: {
     card: "border-t-2 border-t-[#1d4e79] bg-white shadow-[0_10px_30px_rgba(10,10,15,0.10)]",
     badge: "bg-[#0b1f3a] text-white",
     button: "bg-[#0b1f3a] text-white shadow-black/20 hover:bg-[#14304f]",
-    price: "text-[#0a0a0f]",
+    price: "text-[#0a0a0f] dark:text-slate-100",
   },
   BUSINESS: {
     card: "border-t-2 border-t-[#c9a227] bg-[#0a0a0f] text-slate-200 [&_li]:text-slate-300 [&_h2]:text-white shadow-[0_14px_36px_rgba(10,10,15,0.35)]",

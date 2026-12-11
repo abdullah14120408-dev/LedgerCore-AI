@@ -3,6 +3,7 @@ import "./globals.css";
 import { isSupabaseConfigured } from "../lib/supabase";
 import { MobileNav, SidebarNav } from "../components/SidebarNav";
 import HistoryArrows from "../components/HistoryArrows";
+import ThemeToggle from "../components/ThemeToggle";
 
 export const metadata: Metadata = {
   title: "LedgerCore AI — Finance, Accounting & Economics",
@@ -16,7 +17,17 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        {/* Apply the saved theme (or the OS preference) before first
+            paint so there is no flash of the wrong theme. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              "(function(){try{var t=localStorage.getItem('ledgercore-theme');if(t==='dark'||(!t&&window.matchMedia('(prefers-color-scheme: dark)').matches)){document.documentElement.classList.add('dark');}}catch(e){}})();",
+          }}
+        />
+      </head>
       <body className="text-slate-800">
         <div className="flex min-h-screen">
           {/* Left sidebar — desktop */}
@@ -53,8 +64,9 @@ export default function RootLayout({
                 <p className="hidden text-sm font-medium text-slate-300 md:block">
                   Your finance, accounting and economics workspace
                 </p>
+                <div className="flex shrink-0 items-center gap-2.5">
                 <span
-                  className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ${
+                  className={`hidden items-center rounded-full px-3 py-1 text-xs font-semibold sm:inline-flex ${
                     isSupabaseConfigured
                       ? "bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-400/40"
                       : "bg-amber-500/15 text-amber-300 ring-1 ring-amber-400/40"
@@ -64,6 +76,8 @@ export default function RootLayout({
                     ? "Supabase: Configured"
                     : "Supabase: Not configured — demo mode"}
                 </span>
+                <ThemeToggle />
+                </div>
               </div>
               {/* Mobile navigation */}
               <MobileNav />

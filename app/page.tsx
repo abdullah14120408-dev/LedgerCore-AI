@@ -12,7 +12,7 @@ const WORKSPACES = [
     desc: "10 tools — EMI, NPV / IRR, loans, forecasting and investment analysis.",
     label: "Finance Workspace",
     card: "border-t-2 border-t-[#1d4e79] hover:border-slate-300 hover:shadow-[0_16px_36px_rgba(10,10,15,0.12)]",
-    accent: "text-[#1d4e79]",
+    accent: "text-[#1d4e79] dark:text-sky-300",
     button: "bg-[#0b1f3a] group-hover:bg-[#14304f]",
   },
   {
@@ -21,7 +21,7 @@ const WORKSPACES = [
     desc: "8 tools — depreciation, journals, reconciliation, statements and tax.",
     label: "Accounting Workspace",
     card: "border-t-2 border-t-[#14532d] hover:border-slate-300 hover:shadow-[0_16px_36px_rgba(10,10,15,0.12)]",
-    accent: "text-[#14532d]",
+    accent: "text-[#14532d] dark:text-emerald-300",
     button: "bg-[#0a0a0f] group-hover:bg-[#14532d]",
   },
   {
@@ -30,7 +30,7 @@ const WORKSPACES = [
     desc: "5 tools — elasticity, GDP, inflation and market analysis.",
     label: "Economics Workspace",
     card: "border-t-2 border-t-[#4c1d95] hover:border-slate-300 hover:shadow-[0_16px_36px_rgba(10,10,15,0.12)]",
-    accent: "text-[#4c1d95]",
+    accent: "text-[#4c1d95] dark:text-violet-300",
     button: "bg-[#0a0a0f] group-hover:bg-[#2e1065]",
   },
 ];
@@ -78,11 +78,10 @@ function LandingScreen() {
   );
 }
 
-// Main interface: after login, the Workspace heading, the 3 big
-// Finance / Accounting / Economics cards, and a clear Subscription
-// and Billing card below them so the plan is impossible to miss.
-// Plan, usage, stats and recent lists live on /dashboard (sidebar
-// "Dashboard").
+// Main interface: after login, only the Workspace heading and the
+// 3 big Finance / Accounting / Economics cards. Subscription lives
+// in the sidebar and in the after-login choose-plan phase. Plan,
+// usage, stats and recent lists live on /dashboard.
 export default function HomePage() {
   const [authState, setAuthState] = useState<AuthState>(
     supabase ? "loading" : "demo",
@@ -122,7 +121,7 @@ export default function HomePage() {
   return (
     <div className="space-y-8">
       <header>
-        <h1 className="text-3xl font-extrabold text-[#0a0a0f]">Workspace</h1>
+        <h1 className="text-3xl font-extrabold text-[#0a0a0f] dark:text-slate-100">Workspace</h1>
       </header>
 
       <section className="grid gap-6 md:grid-cols-3">
@@ -130,12 +129,12 @@ export default function HomePage() {
           <a
             key={w.href}
             href={w.href}
-            className={`group rounded-2xl border border-slate-200 bg-white p-10 text-center shadow-[0_4px_20px_rgba(10,10,15,0.07)] transition duration-200 hover:-translate-y-0.5 ${w.card}`}
+            className={`group rounded-2xl border border-slate-200 bg-white p-10 dark:border-slate-700/60 dark:bg-[#101826] text-center shadow-[0_4px_20px_rgba(10,10,15,0.07)] transition duration-200 hover:-translate-y-0.5 ${w.card}`}
           >
             <span className={`block text-[11px] font-bold uppercase tracking-[0.22em] ${w.accent}`}>
               {w.label}
             </span>
-            <span className="mt-3 block text-3xl font-bold tracking-tight text-[#0a0a0f]">
+            <span className="mt-3 block text-3xl font-bold tracking-tight text-[#0a0a0f] dark:text-slate-100">
               {w.title}
             </span>
             <span className="mt-3 block text-sm leading-relaxed text-slate-600">
@@ -148,21 +147,6 @@ export default function HomePage() {
         ))}
       </section>
 
-      <a
-        href="/billing"
-        className="block rounded-3xl border border-white/10 bg-gradient-to-r from-[#0a0a0f] via-[#0b1f3a] to-[#1450a0] p-8 text-center shadow-[0_14px_36px_rgba(10,10,15,0.45)] transition hover:-translate-y-0.5 hover:brightness-125"
-      >
-        <span className="block text-2xl font-bold text-white">
-          Subscription and Billing
-        </span>
-        <span className="mt-2 block text-sm text-slate-300">
-          View plans and upgrade — see your current plan, usage limits and
-          pricing.
-        </span>
-        <span className="mt-5 inline-block rounded-lg border border-[#c9a227]/60 bg-transparent px-6 py-2.5 text-sm font-semibold tracking-wide text-[#e8cf7a]">
-          View plans
-        </span>
-      </a>
     </div>
   );
 }

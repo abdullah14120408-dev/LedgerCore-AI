@@ -1,14 +1,22 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * LedgerCore AI shell — a Xero + QuickBooks mixture:
+ * Xero's calm blue/teal accents and clean light content area,
+ * QuickBooks' grouped left navigation and dashboard widgets,
+ * kept elite with the deep navy / near-black identity.
+ */
 body {
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   background:
-    radial-gradient(900px 480px at 85% -10%, rgba(30, 58, 95, 0.10), transparent 60%),
-    radial-gradient(760px 420px at -10% 25%, rgba(6, 78, 59, 0.07), transparent 60%),
-    radial-gradient(820px 460px at 55% 115%, rgba(76, 29, 149, 0.08), transparent 60%),
-    linear-gradient(160deg, #f2f4f7 0%, #e9edf2 45%, #e2e8f0 100%);
+    radial-gradient(900px 480px at 88% -10%, rgba(15, 108, 189, 0.08), transparent 60%),
+    radial-gradient(760px 420px at -10% 25%, rgba(20, 184, 166, 0.06), transparent 60%),
+    radial-gradient(820px 460px at 55% 115%, rgba(76, 29, 149, 0.05), transparent 60%),
+    linear-gradient(165deg, #f5f7fa 0%, #edf1f5 48%, #e6ecf1 100%);
   background-attachment: fixed;
-  color: #0a0f1a;
+  color: #14202e;
 }
 
 h1, h2, h3 {
@@ -19,3 +27,96 @@ h1, h2, h3 {
 ::selection {
   background: #bfdbfe;
 }
+
+/* Tidy accounting data tables (Xero/QuickBooks style) */
+table thead th {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+table tbody tr {
+  transition: background-color 120ms ease;
+}
+table tbody tr:nth-child(even) {
+  background-color: rgba(15, 108, 189, 0.035);
+}
+table tbody tr:hover {
+  background-color: rgba(15, 108, 189, 0.08);
+}
+
+/* ---------------- Dark mode ----------------
+ * The `dark` class on <html> is set before first paint by the inline
+ * script in app/layout.tsx (saved choice, else prefers-color-scheme)
+ * and toggled from the top-right header button. Shared surfaces get
+ * explicit dark: classes; the overrides below flip the remaining
+ * light utility colours used across tool pages so every screen is
+ * genuinely dark, while text-white on navy/black surfaces is kept.
+ */
+.dark body {
+  background:
+    radial-gradient(900px 480px at 88% -10%, rgba(15, 108, 189, 0.14), transparent 60%),
+    radial-gradient(760px 420px at -10% 25%, rgba(20, 184, 166, 0.08), transparent 60%),
+    radial-gradient(820px 460px at 55% 115%, rgba(76, 29, 149, 0.12), transparent 60%),
+    linear-gradient(165deg, #0a0e14 0%, #0b1018 48%, #0a0a0f 100%);
+  background-attachment: fixed;
+  color: #dbe4ee;
+}
+.dark h1, .dark h2, .dark h3 {
+  color: #f1f5f9;
+}
+.dark ::selection {
+  background: #1e3a5f;
+}
+.dark table tbody tr:nth-child(even) {
+  background-color: rgba(148, 184, 220, 0.045);
+}
+.dark table tbody tr:hover {
+  background-color: rgba(15, 108, 189, 0.16);
+}
+
+/* Surfaces */
+.dark .bg-white { background-color: #101826; }
+.dark .bg-slate-50 { background-color: #16202f; }
+.dark .bg-slate-100 { background-color: #1b2839; }
+.dark .bg-slate-200 { background-color: #263449; }
+.dark .hover\:bg-slate-50:hover { background-color: #1b2839; }
+.dark .hover\:bg-slate-100:hover { background-color: #22334a; }
+.dark .hover\:bg-slate-200:hover { background-color: #2b3f5c; }
+
+/* Text (slate-200/300 stay light: they sit on navy/black surfaces) */
+.dark .text-slate-900 { color: #f1f5f9; }
+.dark .text-slate-800 { color: #e2e8f0; }
+.dark .text-slate-700 { color: #cbd5e1; }
+.dark .text-slate-600 { color: #a8b8ca; }
+.dark .text-slate-500 { color: #8fa3ba; }
+.dark .text-slate-400 { color: #93a7bd; }
+.dark .hover\:text-slate-900:hover { color: #f8fafc; }
+
+/* Borders */
+.dark .border-slate-100 { border-color: #1e2c40; }
+.dark .border-slate-200 { border-color: #263449; }
+.dark .border-slate-200\/90 { border-color: rgba(38, 52, 73, 0.9); }
+.dark .border-slate-300 { border-color: #33465f; }
+.dark .border-slate-400 { border-color: #42597a; }
+.dark .hover\:border-slate-300:hover { border-color: #42597a; }
+.dark .hover\:border-slate-400:hover { border-color: #526d92; }
+
+/* Status tints -> deep tints with light text */
+.dark .bg-red-50 { background-color: rgba(127, 29, 29, 0.28); }
+.dark .bg-red-100 { background-color: rgba(127, 29, 29, 0.4); }
+.dark .text-red-700, .dark .text-red-800 { color: #fca5a5; }
+.dark .text-red-600 { color: #f87171; }
+.dark .border-red-200, .dark .border-red-300 { border-color: rgba(248, 113, 113, 0.4); }
+.dark .bg-amber-50 { background-color: rgba(120, 83, 9, 0.26); }
+.dark .bg-amber-100 { background-color: rgba(120, 83, 9, 0.38); }
+.dark .text-amber-800 { color: #fcd34d; }
+.dark .border-amber-200 { border-color: rgba(251, 191, 36, 0.38); }
+.dark .bg-emerald-50, .dark .bg-green-50 { background-color: rgba(6, 78, 59, 0.32); }
+.dark .text-emerald-700, .dark .text-emerald-800,
+.dark .text-green-700, .dark .text-green-800 { color: #6ee7b7; }
+.dark .bg-blue-50 { background-color: rgba(30, 58, 95, 0.4); }
+.dark .border-blue-100 { border-color: rgba(59, 130, 246, 0.35); }
+.dark .text-blue-800 { color: #93c5fd; }
+.dark .bg-blue-50\/60 { background-color: rgba(30, 58, 95, 0.35); }
+.dark .bg-slate-50\/80 { background-color: #0d1521; }

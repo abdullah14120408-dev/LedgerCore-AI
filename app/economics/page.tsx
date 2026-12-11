@@ -317,7 +317,7 @@ export default function EconomicsPage() {
     <main className="mx-auto max-w-4xl space-y-6 p-6">
       <div className="rounded-2xl border border-slate-200 border-l-4 border-l-[#4c1d95] bg-white p-6 shadow-[0_4px_20px_rgba(10,10,15,0.07)]">
         <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-[#4c1d95]">LedgerCore AI · Economics Workspace</p>
-        <h1 className="mt-2 text-3xl font-extrabold text-[#0a0a0f]">Economics</h1>
+        <h1 className="mt-2 text-3xl font-extrabold text-[#0a0a0f] dark:text-slate-100">Economics</h1>
         <p className="mt-1 text-sm text-slate-600">Clean data, forecast indicators, write research from your own sources, compare countries on a like-for-like basis, and keep model runs reproducible. No statistics are invented here — every number comes from data you supply.</p>
       </div>
       <div className="flex flex-wrap gap-2" role="tablist">
