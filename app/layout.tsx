@@ -20,11 +20,16 @@ export default function RootLayout({
     <html lang="en" suppressHydrationWarning>
       <head>
         {/* Apply the saved theme (or the OS preference) before first
-            paint so there is no flash of the wrong theme. */}
+            paint so there is no flash of the wrong theme. The
+            pageshow/popstate listeners matter for back/forward
+            navigation: the browser restores the previous page from
+            its back/forward cache exactly as it was left (possibly
+            before dark mode was switched on) without re-running
+            this script, so re-apply the stored theme on restore. */}
         <script
           dangerouslySetInnerHTML={{
             __html:
-              "(function(){try{var t=localStorage.getItem('ledgercore-theme');if(t==='dark'||(!t&&window.matchMedia('(prefers-color-scheme: dark)').matches)){document.documentElement.classList.add('dark');}}catch(e){}})();",
+              "(function(){function apply(){try{var t=localStorage.getItem('ledgercore-theme');var dark=t==='dark'||(!t&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.toggle('dark',dark);}catch(e){}}apply();window.addEventListener('pageshow',apply);window.addEventListener('popstate',apply);})();",
           }}
         />
       </head>

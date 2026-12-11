@@ -7,11 +7,56 @@ import { useEffect, useState } from "react";
 // in app/layout.tsx (saved choice in localStorage, otherwise the
 // operating system's prefers-color-scheme). This button flips the
 // `dark` class on <html> and persists the choice.
+//
+// Back/forward navigation restores pages from the browser's
+// back/forward cache exactly as they were left — possibly before
+// dark mode was switched on — without re-running scripts or React
+// effects. So re-apply the stored theme on pageshow/popstate, and
+// keep the icon in sync with the actual `dark` class at all times.
+function applyStoredTheme() {
+  try {
+    const t = window.localStorage.getItem("ledgercore-theme");
+    const dark =
+      t === "dark" ||
+      (!t && window.matchMedia("(prefers-color-scheme: dark)").matches);
+    document.documentElement.classList.toggle("dark", dark);
+  } catch {
+    // Storage unavailable (private mode) — leave the class as-is.
+  }
+}
+
 export default function ThemeToggle() {
   const [dark, setDark] = useState<boolean | null>(null);
 
   useEffect(() => {
-    setDark(document.documentElement.classList.contains("dark"));
+    const sync = () =>
+      setDark(document.documentElement.classList.contains("dark"));
+    const reapply = () => {
+      applyStoredTheme();
+      sync();
+    };
+
+    reapply();
+    window.addEventListener("pageshow", reapply);
+    window.addEventListener("popstate", reapply);
+    // Theme changed in another tab.
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === "ledgercore-theme") reapply();
+    };
+    window.addEventListener("storage", onStorage);
+    // Icon always reflects the real class, whoever changed it.
+    const observer = new MutationObserver(sync);
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["class"],
+    });
+
+    return () => {
+      window.removeEventListener("pageshow", reapply);
+      window.removeEventListener("popstate", reapply);
+      window.removeEventListener("storage", onStorage);
+      observer.disconnect();
+    };
   }, []);
 
   const toggle = () => {
