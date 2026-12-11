@@ -63,13 +63,13 @@ function LandingScreen() {
       <div className="relative mt-10 flex flex-col gap-4 sm:flex-row">
         <a
           href="/auth/login"
-          className="rounded-lg bg-white px-12 py-4 text-base font-semibold tracking-wide text-[#0a0a0f] shadow-lg shadow-black/40 transition hover:bg-slate-200"
+          className="rounded-lg bg-[#0f6cbd] px-14 py-4 text-lg font-bold tracking-wide text-white shadow-lg shadow-black/40 ring-1 ring-blue-300/60 transition hover:bg-[#1280d8] focus:outline-none focus:ring-4 focus:ring-blue-300/70"
         >
           Sign in
         </a>
         <a
           href="/auth/register"
-          className="rounded-lg border border-white/40 bg-transparent px-12 py-4 text-base font-semibold tracking-wide text-white transition hover:border-white hover:bg-white/10"
+          className="rounded-lg border-2 border-white/70 bg-white/10 px-14 py-4 text-lg font-bold tracking-wide text-white transition hover:border-white hover:bg-white/20 focus:outline-none focus:ring-4 focus:ring-white/40"
         >
           Sign up
         </a>

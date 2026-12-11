@@ -4,6 +4,7 @@ import { isSupabaseConfigured } from "../lib/supabase";
 import { MobileNav, SidebarNav } from "../components/SidebarNav";
 import HistoryArrows from "../components/HistoryArrows";
 import ThemeToggle from "../components/ThemeToggle";
+import RefreshButton from "../components/RefreshButton";
 
 export const metadata: Metadata = {
   title: "LedgerCore AI — Finance, Accounting & Economics",
@@ -81,6 +82,7 @@ export default function RootLayout({
                     ? "Supabase: Configured"
                     : "Supabase: Not configured — demo mode"}
                 </span>
+                <RefreshButton />
                 <ThemeToggle />
                 </div>
               </div>
