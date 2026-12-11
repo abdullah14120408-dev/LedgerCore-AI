@@ -134,7 +134,7 @@ export default function DashboardPage() {
   return (
     <div className="space-y-8">
       <header>
-        <h1 className="text-3xl font-bold">Dashboard</h1>
+        <h1 className="text-3xl font-bold">Workspace</h1>
         <p className="mt-1 text-slate-600">
           Everything here is computed from your real saved data — nothing is
           made up. Current plan:{" "}

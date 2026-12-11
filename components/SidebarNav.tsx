@@ -12,14 +12,6 @@ export const NAV: { section: string; items: { href: string; label: string }[] }[
     ],
   },
   {
-    section: "Workspaces",
-    items: [
-      { href: "/finance", label: "Finance Workspace" },
-      { href: "/accounting", label: "Accounting Workspace" },
-      { href: "/economics", label: "Economics Workspace" },
-    ],
-  },
-  {
     section: "Library",
     items: [
       { href: "/documents", label: "My Documents" },
@@ -43,6 +35,9 @@ export const NAV: { section: string; items: { href: string; label: string }[] }[
 ];
 
 const AUTH_ONLY_HREFS = new Set(["/auth/login", "/auth/register"]);
+// Shown only after login (hidden while signed out). In demo mode
+// (Supabase not configured) these keep showing as before.
+const SIGNED_IN_ONLY_HREFS = new Set(["/billing"]);
 
 // True when a Supabase session exists. Starts false so server-rendered
 // markup (and the unconfigured/demo case, where supabase is null) keeps
@@ -72,10 +67,15 @@ function useSignedIn(): boolean {
 }
 
 function visibleNav(signedIn: boolean) {
-  if (!signedIn) return NAV;
   return NAV.map((group) => ({
     ...group,
-    items: group.items.filter((item) => !AUTH_ONLY_HREFS.has(item.href)),
+    items: group.items.filter((item) => {
+      if (signedIn) return !AUTH_ONLY_HREFS.has(item.href);
+      // Signed out: hide signed-in-only items, unless demo mode
+      // (Supabase not configured), where everything shows as before.
+      if (supabase) return !SIGNED_IN_ONLY_HREFS.has(item.href);
+      return true;
+    }),
   }));
 }
 
