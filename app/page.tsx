@@ -13,6 +13,7 @@ import {
   type SavedCalculation,
 } from "../lib/store";
 import { getUsage } from "../lib/usage";
+import { supabase } from "../lib/supabase";
 import { getPlan as getPlanConfig } from "../config/plans";
 
 function formatDate(iso: string): string {
@@ -20,7 +21,76 @@ function formatDate(iso: string): string {
   return Number.isNaN(d.getTime()) ? iso : d.toLocaleString();
 }
 
+type AuthState = "loading" | "signed-out" | "signed-in" | "demo";
+
+const WORKSPACES = [
+  {
+    href: "/finance",
+    title: "Finance",
+    desc: "10 tools — EMI, NPV / IRR, loans, forecasting and investment analysis.",
+  },
+  {
+    href: "/accounting",
+    title: "Accounting",
+    desc: "8 tools — depreciation, journals, reconciliation, statements and tax.",
+  },
+  {
+    href: "/economics",
+    title: "Economics",
+    desc: "5 tools — elasticity, GDP, inflation and market analysis.",
+  },
+];
+
+function LandingScreen() {
+  return (
+    <div className="flex min-h-[70vh] flex-col items-center justify-center text-center">
+      <h1 className="text-4xl font-bold text-slate-900">LedgerCore AI</h1>
+      <p className="mt-3 max-w-md text-slate-600">
+        Finance, accounting and economics tools for professionals. Sign in to
+        continue, or create an account to get started.
+      </p>
+      <div className="mt-8 flex flex-col gap-4 sm:flex-row">
+        <a
+          href="/auth/login"
+          className="rounded-2xl bg-slate-900 px-10 py-4 text-lg font-semibold text-white hover:bg-slate-700"
+        >
+          Sign in
+        </a>
+        <a
+          href="/auth/register"
+          className="rounded-2xl border-2 border-slate-900 bg-white px-10 py-4 text-lg font-semibold text-slate-900 hover:bg-slate-100"
+        >
+          Sign up
+        </a>
+      </div>
+    </div>
+  );
+}
+
 export default function DashboardPage() {
+  const [authState, setAuthState] = useState<AuthState>(
+    supabase ? "loading" : "demo",
+  );
+
+  useEffect(() => {
+    if (!supabase) return;
+    let cancelled = false;
+    void supabase.auth.getSession().then(({ data }) => {
+      if (!cancelled) {
+        setAuthState(data.session ? "signed-in" : "signed-out");
+      }
+    });
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      setAuthState(session ? "signed-in" : "signed-out");
+    });
+    return () => {
+      cancelled = true;
+      subscription.unsubscribe();
+    };
+  }, []);
+
   const [calculations, setCalculations] = useState<SavedCalculation[]>([]);
   const [documents, setDocuments] = useState<DocRecord[]>([]);
   const [reports, setReports] = useState<ReportRecord[]>([]);
@@ -41,6 +111,18 @@ export default function DashboardPage() {
     setPlanId(getPlan());
   }, []);
 
+  if (authState === "loading") {
+    return (
+      <div className="flex min-h-[70vh] items-center justify-center">
+        <p className="text-slate-500">Loading…</p>
+      </div>
+    );
+  }
+
+  if (authState === "signed-out") {
+    return <LandingScreen />;
+  }
+
   const plan = getPlanConfig(planId);
   const stats = [
     { label: "Saved calculations", value: calculations.length },
@@ -59,6 +141,26 @@ export default function DashboardPage() {
           <span className="font-semibold text-slate-900">{plan.name}</span>
         </p>
       </header>
+
+      <section className="grid gap-6 md:grid-cols-3">
+        {WORKSPACES.map((w) => (
+          <a
+            key={w.href}
+            href={w.href}
+            className="rounded-3xl border-2 border-slate-200 bg-white p-10 text-center shadow-sm transition hover:border-slate-900 hover:shadow-md"
+          >
+            <span className="block text-3xl font-bold text-slate-900">
+              {w.title}
+            </span>
+            <span className="mt-3 block text-sm leading-relaxed text-slate-600">
+              {w.desc}
+            </span>
+            <span className="mt-5 inline-block rounded-full bg-slate-900 px-5 py-2 text-sm font-semibold text-white">
+              Open {w.title}
+            </span>
+          </a>
+        ))}
+      </section>
 
       <section className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         {stats.map((s) => (
@@ -92,36 +194,6 @@ export default function DashboardPage() {
           </a>{" "}
           to change plans.
         </p>
-      </section>
-
-      <section className="grid gap-6 md:grid-cols-3">
-        <a
-          href="/finance"
-          className="rounded-2xl border border-slate-200 bg-white p-6 hover:border-slate-400"
-        >
-          <h2 className="font-semibold">Finance Workspace</h2>
-          <p className="mt-1 text-sm text-slate-600">
-            EMI, NPV / IRR, loans and investment tools.
-          </p>
-        </a>
-        <a
-          href="/accounting"
-          className="rounded-2xl border border-slate-200 bg-white p-6 hover:border-slate-400"
-        >
-          <h2 className="font-semibold">Accounting Workspace</h2>
-          <p className="mt-1 text-sm text-slate-600">
-            Depreciation, journals, trial balance and statements.
-          </p>
-        </a>
-        <a
-          href="/economics"
-          className="rounded-2xl border border-slate-200 bg-white p-6 hover:border-slate-400"
-        >
-          <h2 className="font-semibold">Economics Workspace</h2>
-          <p className="mt-1 text-sm text-slate-600">
-            Elasticity, GDP, inflation and market analysis.
-          </p>
-        </a>
       </section>
 
       <section className="grid gap-6 md:grid-cols-2">
