@@ -3,8 +3,6 @@
 import { useEffect, useState } from "react";
 import { getProfile, saveProfile } from "../../lib/store";
 
-const ROLES = ["Individual", "Org Owner", "Admin", "Team Member"] as const;
-
 type Notifications = {
   emailNotifications: boolean;
   weeklySummary: boolean;
@@ -32,8 +30,20 @@ export default function SettingsPage() {
     const p = getProfile();
     setName(p.name);
     setEmail(p.email);
-    setRole(p.role);
     setOrganisation(p.organisation);
+    // Role is server-derived (owner email only) and read-only here:
+    // nobody can make themselves Org Owner or Admin from Settings.
+    let cancelled = false;
+    void fetch("/api/me")
+      .then((r) => r.json())
+      .then((data: { role?: string; email?: string | null }) => {
+        if (cancelled) return;
+        if (data.role) setRole(data.role);
+        if (data.email) setEmail(data.email);
+      })
+      .catch(() => {
+        // Keep the default Individual role if the check fails.
+      });
     try {
       const raw = localStorage.getItem(NOTIFICATION_KEY);
       if (raw) {
@@ -43,6 +53,9 @@ export default function SettingsPage() {
     } catch {
       // Keep defaults if stored settings are unreadable.
     }
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   function saveNotifications(next: Notifications) {
@@ -56,6 +69,8 @@ export default function SettingsPage() {
 
   function onSaveProfile(e: React.FormEvent) {
     e.preventDefault();
+    // Role is never taken from the form: it is the server-derived
+    // value only, so saving can never promote anyone to Org Owner.
     saveProfile({ name, email, role, organisation });
     setSaved(true);
   }
@@ -100,21 +115,13 @@ export default function SettingsPage() {
           />
         </div>
         <div>
-          <label htmlFor="settings-role" className="text-sm font-medium">
-            Role
-          </label>
-          <select
-            id="settings-role"
-            value={role}
-            onChange={(e) => setRole(e.target.value)}
-            className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm focus:border-slate-500 focus:outline-none"
-          >
-            {ROLES.map((r) => (
-              <option key={r} value={r}>
-                {r}
-              </option>
-            ))}
-          </select>
+          <span className="text-sm font-medium">Role</span>
+          <p className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2 text-sm text-slate-700">
+            {role}
+          </p>
+          <p className="mt-1 text-xs text-slate-400">
+            Roles are assigned by the owner and cannot be changed here.
+          </p>
         </div>
         <div>
           <label htmlFor="settings-org" className="text-sm font-medium">

@@ -59,7 +59,22 @@ export default function ProfilePage() {
 
   useEffect(() => {
     const stored = getProfile();
-    setProfile(stored);
+    // Role is server-derived only; never trust the stored profile.
+    setProfile({ ...stored, role: "Individual" });
+    let cancelled = false;
+    void fetch("/api/me")
+      .then((r) => r.json())
+      .then((data: { role?: string; email?: string | null }) => {
+        if (cancelled) return;
+        setProfile((prev) => ({
+          ...prev,
+          role: data.role || "Individual",
+          email: data.email || prev.email,
+        }));
+      })
+      .catch(() => {
+        // Keep Individual if the check fails.
+      });
     setPlanId(getPlan());
     setCalcCount(getCalculations().length);
     setDocCount(getDocuments().length);
@@ -68,7 +83,6 @@ export default function ProfilePage() {
     // Settings), which made this page show "—" for signed-in users.
     // Prefer the real Supabase auth email/name when available.
     if (supabase) {
-      let cancelled = false;
       void supabase.auth.getUser().then(({ data }) => {
         if (cancelled || !data.user) return;
         const meta = data.user.user_metadata ?? {};
@@ -82,10 +96,10 @@ export default function ProfilePage() {
           name: metaName || prev.name,
         }));
       });
-      return () => {
-        cancelled = true;
-      };
     }
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   async function onLogout() {

@@ -36,6 +36,7 @@ export const NAV: { section: string; items: { href: string; label: string }[] }[
 ];
 
 const AUTH_ONLY_HREFS = new Set(["/auth/login", "/auth/register"]);
+const OWNER_ONLY_HREFS = new Set(["/admin"]);
 // "Subscription and Billing" is always visible in the sidebar,
 // signed out and signed in (user request 2026-12-11).
 
@@ -66,12 +67,51 @@ function useSignedIn(): boolean {
   return signedIn;
 }
 
-function visibleNav(signedIn: boolean) {
+// True only when the server says this account is the Org Owner
+// (/api/me derives the role from the verified email; it can never be
+// self-selected). Starts false so the Admin link stays hidden while
+// unknown or signed out. In demo mode (supabase null) it shows as
+// before so the local demo still works.
+function useIsOwner(): boolean {
+  const [isOwner, setIsOwner] = useState(false);
+
+  useEffect(() => {
+    if (!supabase) {
+      setIsOwner(true);
+      return;
+    }
+    let cancelled = false;
+    const check = () => {
+      void fetch("/api/me")
+        .then((r) => r.json())
+        .then((data: { role?: string }) => {
+          if (!cancelled) setIsOwner(data.role === "Org Owner");
+        })
+        .catch(() => {
+          if (!cancelled) setIsOwner(false);
+        });
+    };
+    check();
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange(() => check());
+    return () => {
+      cancelled = true;
+      subscription.unsubscribe();
+    };
+  }, []);
+
+  return isOwner;
+}
+
+function visibleNav(signedIn: boolean, isOwner: boolean) {
   return NAV.map((group) => ({
     ...group,
     items: group.items.filter((item) => {
-      // Only Log in / Register hide once signed in; everything else
-      // (including Subscription and Billing) always shows.
+      // Admin shows only for the Org Owner. Log in / Register hide
+      // once signed in; everything else (including Subscription and
+      // Billing) always shows.
+      if (OWNER_ONLY_HREFS.has(item.href)) return isOwner;
       if (signedIn) return !AUTH_ONLY_HREFS.has(item.href);
       return true;
     }),
@@ -80,9 +120,10 @@ function visibleNav(signedIn: boolean) {
 
 export function SidebarNav() {
   const signedIn = useSignedIn();
+  const isOwner = useIsOwner();
   return (
     <nav className="flex-1 space-y-6 overflow-y-auto px-4 py-6">
-      {visibleNav(signedIn).map((group) => (
+      {visibleNav(signedIn, isOwner).map((group) => (
         <div key={group.section}>
           <p className="px-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
             {group.section}
@@ -107,9 +148,10 @@ export function SidebarNav() {
 
 export function MobileNav() {
   const signedIn = useSignedIn();
+  const isOwner = useIsOwner();
   return (
     <nav className="flex gap-1 overflow-x-auto border-t border-slate-100 px-4 py-2 md:hidden">
-      {visibleNav(signedIn)
+      {visibleNav(signedIn, isOwner)
         .flatMap((group) => group.items)
         .map((item) => (
           <a
