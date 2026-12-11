@@ -37,6 +37,7 @@ type Overview = {
     paddleEnv: string;
     paddleConfigured: boolean;
     openAiConfigured: boolean;
+    ownerEmails?: string[];
     ownerEmail: string;
   };
   errors: Record<string, string | null>;
@@ -297,7 +298,7 @@ export default function AdminPage() {
         <div className="rounded-2xl border border-slate-200/90 bg-white shadow-[0_2px_12px_rgba(11,31,58,0.07)] p-6">
           <h2 className="font-semibold">System status</h2>
           <ul className="mt-3 space-y-2 text-sm text-slate-600">
-            <li>Owner: {data.system.ownerEmail}</li>
+            <li>Owners: {(data.system.ownerEmails ?? [data.system.ownerEmail]).join(", ")}</li>
             <li>
               Supabase:{" "}
               {data.system.supabaseConfigured

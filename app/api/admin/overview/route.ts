@@ -4,7 +4,7 @@
 // response — configuration is reported as booleans only.
 import { NextResponse } from "next/server";
 import { requireOwner } from "../../../../lib/admin-auth";
-import { isOwnerEmail, ownerEmail } from "../../../../lib/owner";
+import { isOwnerEmail, ownerEmails } from "../../../../lib/owner";
 import { PLANS, type PlanId } from "../../../../config/plans";
 import { currentPeriod } from "../../../../lib/usage-server";
 
@@ -158,7 +158,8 @@ export async function GET() {
           process.env.PADDLE_API_KEY
       ),
       openAiConfigured: Boolean(process.env.OPENAI_API_KEY),
-      ownerEmail: ownerEmail(),
+      ownerEmails: ownerEmails(),
+      ownerEmail: ownerEmails().join(", "),
     },
     errors: {
       auth: authError,
