@@ -207,16 +207,48 @@ function ExtractorTool({ onSaved }: { onSaved: () => void }) {
       if (lines.length === 0 && map.size === 0) {
         throw new Error("Paste CSV text or type at least one figure manually.");
       }
+      // Lenient parsing: the textarea may hold raw document text from
+      // an uploaded file, not just CSV. Accept field,value[,source]
+      // lines, silently skip lines that do not parse as CSV, and also
+      // pull named values (revenue/expenses/assets/liabilities/equity)
+      // out of the raw text. Never error on document text.
       lines.forEach((line, i) => {
         if (i === 0 && line.toLowerCase().startsWith("field")) return;
         const parts = line.split(",").map((p) => p.trim());
-        if (parts.length < 2) throw new Error(`CSV line ${i + 1}: expected "field,value,source".`);
-        const value = Number(parts[1]);
-        if (!Number.isFinite(value)) throw new Error(`CSV line ${i + 1}: "${parts[1]}" is not a valid number.`);
+        if (parts.length < 2 || !parts[0]) return;
+        // Only clean "field,value" lines count as CSV. Document text
+        // like "Revenue Rs. 1,250,000/-" has digits in the first part;
+        // skip it here — named-value extraction below handles it.
+        if (!/^[a-zA-Z][a-zA-Z\s-]*$/.test(parts[0])) return;
+        // Re-join thousands groups: "revenue,1,250,000,Q1" is one value.
+        let valueText = parts[1];
+        let consumed = 2;
+        while (consumed < parts.length && /^\d{3}(\.\d+)?$/.test(parts[consumed])) {
+          valueText += parts[consumed];
+          consumed += 1;
+        }
+        const value = Number(valueText.replace(/^(?:rs\.?|pkr|usd|\$)\s*/i, "").replace(/\/-$/, ""));
+        if (!Number.isFinite(value)) return;
         const field = normaliseField(parts[0]);
-        map.set(field, { field, value, source: parts.slice(2).join(",") || "CSV paste" });
+        if (!map.has(field)) {
+          map.set(field, { field, value, source: parts.slice(consumed).join(",") || "CSV paste" });
+        }
       });
-      if (map.size === 0) throw new Error("No fields could be extracted.");
+      const named = extractNamedValues({ text: csv }, FINANCIAL_ALIASES);
+      (["revenue", "expenses", "assets", "liabilities", "equity"] as const).forEach((field) => {
+        const raw = named[field];
+        if (raw !== undefined && !map.has(field)) {
+          const value = Number(raw);
+          if (Number.isFinite(value)) {
+            map.set(field, { field, value, source: "Uploaded document" });
+          }
+        }
+      });
+      if (map.size === 0) {
+        throw new Error(
+          "Nothing could be extracted yet. Upload a document, paste CSV text (field,value,source), or type at least one figure manually — for example a line like \"Revenue 1250000\".",
+        );
+      }
       setFields([...map.values()]);
       setError("");
     } catch (e) {
@@ -228,7 +260,7 @@ function ExtractorTool({ onSaved }: { onSaved: () => void }) {
   return (
     <Card
       title="Financial Data Extractor"
-      desc="Paste CSV text (columns: field,value,source) or type figures manually. Nothing is invented — only the values you supply are shown, with their source."
+      desc="Upload a document, paste CSV text (columns: field,value,source) or document text, or type figures manually. Extracted values fill the fields below. Nothing is invented — only values actually found are shown, with their source."
     >
       <DocumentUpload onExtracted={(r) => {
         setCsv(extractedToText(r));

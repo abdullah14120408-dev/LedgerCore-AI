@@ -17,6 +17,7 @@ import { NextRequest, NextResponse } from "next/server";
 //   Do not treat demo mode as protected.
 // ---------------------------------------------------------------------------
 const PROTECTED_PATHS = [
+  "/dashboard",
   "/finance",
   "/accounting",
   "/economics",
@@ -72,6 +73,7 @@ export const config = {
   // NOTE: Next.js requires a static matcher array — it cannot be built
   // with flatMap/map at config time, so the list is written out here.
   matcher: [
+    "/dashboard", "/dashboard/:path*",
     "/finance", "/finance/:path*",
     "/accounting", "/accounting/:path*",
     "/economics", "/economics/:path*",

@@ -6,7 +6,11 @@
 // extracted rows and/or text, e.g.:
 //   rows:  ["revenue", "1250000"], ["Revenue", "Rs 1,250,000"]
 //   text:  "Revenue 1250000", "Revenue: Rs 1,250,000",
-//          "Total Revenue = 50000", "Expenses - 20000"
+//          "Total Revenue = 50000", "Expenses - 20000",
+//          "Revenue Rs. 1,250,000/-", "Total Revenue 1250000 PKR",
+//          label and value separated by tabs / multiple spaces,
+//          value on the next line after the label, and table rows
+//          where the number sits in a later column.
 // Commas, currency words (Rs, PKR, $, USD) are stripped; a value in
 // parentheses, e.g. "(20,000)", is negative. A value is only returned
 // when it is actually present with a parseable number — nothing is
@@ -75,7 +79,7 @@ function parseCellNumber(cell: string): string | null {
     .replace(/^(?:rs\.?|pkr|usd|\$|€|£)\s*/i, "")
     .replace(/^\(?\s*-?\s*\d[\d,]*(?:\.\d+)?\s*\)?/, "")
     .trim();
-  if (rest && !/^(?:rs\.?|pkr|usd|%|cr|dr)$/i.test(rest)) return null;
+  if (rest && !/^(?:\/-|rs\.?|pkr|usd|%|cr|dr|\/-?\s*(?:rs\.?|pkr|usd)?)$/i.test(rest)) return null;
   return v;
 }
 
@@ -94,22 +98,34 @@ export function extractNamedValues(
 
   const rows = input.rows ?? [];
 
-  // (a) Structured rows: ["Revenue", "Rs 1,250,000"]
+  // (a) Structured rows: ["Revenue", "Rs 1,250,000"] — the label may
+  // sit in any cell (e.g. ["1", "Revenue", "", "1,250,000"]) and the
+  // number in a later column.
   for (const row of rows) {
     if (!row || row.length < 2) continue;
-    const name = normaliseName(String(row[0] ?? ""));
-    if (!name) continue;
-    for (const e of entries) {
-      if (out[e.field] !== undefined) continue;
-      if (name !== e.norm && !name.startsWith(`${e.norm} `)) continue;
-      for (let i = 1; i < row.length; i++) {
-        const v = parseCellNumber(String(row[i] ?? ""));
-        if (v !== null) {
-          out[e.field] = v;
+    for (let c = 0; c < row.length; c++) {
+      const name = normaliseName(String(row[c] ?? ""));
+      if (!name) continue;
+      for (const e of entries) {
+        if (out[e.field] !== undefined) continue;
+        if (name !== e.norm && !name.startsWith(`${e.norm} `)) continue;
+        // A cell like "Revenue Rs. 1,250,000/-" carries its own value.
+        const inline = parseLeadingNumber(
+          String(row[c]).slice(String(row[c]).toLowerCase().indexOf(e.alias.split(" ")[0]) + e.alias.length),
+        );
+        if (inline !== null && name !== e.norm) {
+          out[e.field] = inline;
           break;
         }
+        for (let i = c + 1; i < row.length; i++) {
+          const v = parseCellNumber(String(row[i] ?? ""));
+          if (v !== null) {
+            out[e.field] = v;
+            break;
+          }
+        }
+        if (out[e.field] !== undefined) break;
       }
-      if (out[e.field] !== undefined) break;
     }
   }
 
@@ -118,7 +134,8 @@ export function extractNamedValues(
   const lines: string[] = [];
   if (input.text) lines.push(...input.text.split(/\r?\n/));
   for (const row of rows) if (row && row.length) lines.push(row.join(" "));
-  for (const line of lines) {
+  for (let li = 0; li < lines.length; li++) {
+    const line = lines[li];
     const lower = line.toLowerCase();
     // Spans already claimed by a longer alias on this line, so e.g.
     // "Prior-period revenue 900" does not also fill plain "revenue".
@@ -135,7 +152,14 @@ export function extractNamedValues(
       const end = m.index + m[0].length;
       if (claimed.some(([a, b]) => start < b && end > a)) continue;
       const after = line.slice(end);
-      const v = parseLeadingNumber(after);
+      let v = parseLeadingNumber(after);
+      if (v === null && !/\d/.test(after) && li + 1 < lines.length) {
+        // Value on the next line after the label, e.g.
+        // "Expenses\n400000" or "Revenue:\nRs. 1,250,000/-".
+        // Only when the label line itself carries no digits, and the
+        // next line is (mostly) just the number.
+        v = parseCellNumber(lines[li + 1].trim());
+      }
       if (v !== null) {
         out[e.field] = v;
         claimed.push([start, end]);

@@ -7,7 +7,7 @@ export const NAV: { section: string; items: { href: string; label: string }[] }[
   {
     section: "Main",
     items: [
-      { href: "/", label: "Dashboard" },
+      { href: "/dashboard", label: "Dashboard" },
       { href: "/assistant", label: "AI Assistant" },
     ],
   },
@@ -35,9 +35,8 @@ export const NAV: { section: string; items: { href: string; label: string }[] }[
 ];
 
 const AUTH_ONLY_HREFS = new Set(["/auth/login", "/auth/register"]);
-// Shown only after login (hidden while signed out). In demo mode
-// (Supabase not configured) these keep showing as before.
-const SIGNED_IN_ONLY_HREFS = new Set(["/billing"]);
+// "Subscription and Billing" is always visible in the sidebar,
+// signed out and signed in (user request 2026-12-11).
 
 // True when a Supabase session exists. Starts false so server-rendered
 // markup (and the unconfigured/demo case, where supabase is null) keeps
@@ -70,10 +69,9 @@ function visibleNav(signedIn: boolean) {
   return NAV.map((group) => ({
     ...group,
     items: group.items.filter((item) => {
+      // Only Log in / Register hide once signed in; everything else
+      // (including Subscription and Billing) always shows.
       if (signedIn) return !AUTH_ONLY_HREFS.has(item.href);
-      // Signed out: hide signed-in-only items, unless demo mode
-      // (Supabase not configured), where everything shows as before.
-      if (supabase) return !SIGNED_IN_ONLY_HREFS.has(item.href);
       return true;
     }),
   }));
