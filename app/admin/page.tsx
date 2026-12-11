@@ -175,7 +175,7 @@ export default function AdminPage() {
         <header>
           <h1 className="text-3xl font-bold">Admin</h1>
         </header>
-        <div className="rounded-2xl border border-slate-200 bg-white p-6">
+        <div className="rounded-2xl border border-slate-200/90 bg-white shadow-[0_2px_12px_rgba(11,31,58,0.07)] p-6">
           <p className="text-sm text-slate-600">{state.message}</p>
           <p className="mt-2 text-sm text-slate-600">
             Only the Org Owner account can open this page. Roles are
@@ -239,7 +239,7 @@ export default function AdminPage() {
         ].map((s) => (
           <div
             key={s.label}
-            className="rounded-2xl border border-slate-200 bg-white p-5"
+            className="rounded-2xl border border-slate-200/90 bg-white shadow-[0_2px_12px_rgba(11,31,58,0.07)] p-5"
           >
             <p className="text-3xl font-bold">{s.value}</p>
             <p className="mt-1 text-sm text-slate-500">{s.label}</p>
@@ -254,7 +254,7 @@ export default function AdminPage() {
       </p>
 
       <section className="grid gap-4 lg:grid-cols-3">
-        <div className="rounded-2xl border border-slate-200 bg-white p-6">
+        <div className="rounded-2xl border border-slate-200/90 bg-white shadow-[0_2px_12px_rgba(11,31,58,0.07)] p-6">
           <h2 className="font-semibold">Subscriptions by plan</h2>
           <ul className="mt-3 space-y-2 text-sm text-slate-600">
             {Object.entries(data.subscriptionsByPlan).length === 0 && (
@@ -283,7 +283,7 @@ export default function AdminPage() {
           </ul>
         </div>
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-6">
+        <div className="rounded-2xl border border-slate-200/90 bg-white shadow-[0_2px_12px_rgba(11,31,58,0.07)] p-6">
           <h2 className="font-semibold">
             Usage this month ({data.usagePeriod})
           </h2>
@@ -294,7 +294,7 @@ export default function AdminPage() {
           </ul>
         </div>
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-6">
+        <div className="rounded-2xl border border-slate-200/90 bg-white shadow-[0_2px_12px_rgba(11,31,58,0.07)] p-6">
           <h2 className="font-semibold">System status</h2>
           <ul className="mt-3 space-y-2 text-sm text-slate-600">
             <li>Owner: {data.system.ownerEmail}</li>
@@ -324,7 +324,7 @@ export default function AdminPage() {
         </div>
       </section>
 
-      <section className="rounded-2xl border border-slate-200 bg-white p-6">
+      <section className="rounded-2xl border border-slate-200/90 bg-white shadow-[0_2px_12px_rgba(11,31,58,0.07)] p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="font-semibold">Users</h2>
           <input
@@ -360,7 +360,7 @@ export default function AdminPage() {
                     <td className="py-2 pr-4">
                       {u.email}
                       {u.isOwner && (
-                        <span className="ml-2 rounded bg-slate-900 px-1.5 py-0.5 text-xs font-semibold text-white">
+                        <span className="ml-2 rounded bg-blue-700 px-1.5 py-0.5 text-xs font-semibold text-white">
                           Org Owner
                         </span>
                       )}
@@ -485,7 +485,7 @@ export default function AdminPage() {
         )}
       </section>
 
-      <section className="rounded-2xl border border-slate-200 bg-white p-6">
+      <section className="rounded-2xl border border-slate-200/90 bg-white shadow-[0_2px_12px_rgba(11,31,58,0.07)] p-6">
         <h2 className="font-semibold">Recent activity</h2>
         {data.recentActivity.length === 0 ? (
           <p className="mt-3 text-sm text-slate-600">
@@ -514,7 +514,7 @@ export default function AdminPage() {
         </p>
       )}
 
-      <p className="rounded-2xl border border-slate-200 bg-white p-4 text-sm text-slate-600">
+      <p className="rounded-2xl border border-slate-200/90 bg-white shadow-[0_2px_12px_rgba(11,31,58,0.07)] p-4 text-sm text-slate-600">
         Privacy note: user documents are never listed here. This panel
         shows account counts, subscription status and activity text
         only — document contents and names stay private to their owner.

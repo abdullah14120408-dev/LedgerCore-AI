@@ -17,20 +17,20 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en">
-      <body className="bg-slate-50 text-slate-900">
+      <body className="text-slate-800">
         <div className="flex min-h-screen">
           {/* Left sidebar — desktop */}
-          <aside className="hidden w-64 shrink-0 flex-col bg-slate-900 md:flex">
-            <div className="border-b border-slate-800 px-5 py-4">
+          <aside className="hidden w-64 shrink-0 flex-col bg-gradient-to-b from-[#0b1f3a] via-[#0e2a4d] to-[#123a68] shadow-xl md:flex">
+            <div className="border-b border-white/10 px-5 py-5">
               <a href="/" className="text-lg font-bold text-white">
                 LedgerCore AI
               </a>
-              <p className="mt-0.5 text-xs text-slate-400">
+              <p className="mt-0.5 text-xs text-blue-200/70">
                 Finance · Accounting · Economics
               </p>
             </div>
             <SidebarNav />
-            <div className="border-t border-slate-800 px-5 py-4 text-xs text-slate-500">
+            <div className="border-t border-white/10 px-5 py-4 text-xs text-blue-200/60">
               Supabase:{" "}
               {isSupabaseConfigured ? (
                 <span className="font-semibold text-emerald-400">Configured</span>
@@ -44,7 +44,7 @@ export default function RootLayout({
 
           {/* Main column */}
           <div className="flex min-w-0 flex-1 flex-col">
-            <header className="sticky top-0 z-10 border-b border-slate-200 bg-white/95 backdrop-blur">
+            <header className="sticky top-0 z-10 border-b border-slate-200/80 bg-white/85 shadow-sm backdrop-blur">
               <div className="flex items-center justify-between gap-4 px-4 py-3 md:px-8">
                 <HistoryArrows />
                 <a href="/" className="text-lg font-bold md:hidden">
@@ -71,7 +71,7 @@ export default function RootLayout({
             <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 md:px-8 md:py-8">
               {children}
             </main>
-            <footer className="border-t border-slate-200 px-4 py-4 text-center text-xs text-slate-400 md:px-8">
+            <footer className="border-t border-slate-200 px-4 py-4 text-center text-xs text-blue-200/70 md:px-8">
               {isSupabaseConfigured ? (
                 <>
                   LedgerCore AI — your data stays yours. Supabase is
@@ -83,15 +83,15 @@ export default function RootLayout({
                   data locally in your browser until Supabase is configured.
                 </>
               )}{" "}
-              <a href="/terms" className="underline">
+              <a href="/terms" className="font-medium text-blue-700 underline-offset-2 hover:underline">
                 Terms
               </a>{" "}
               ·{" "}
-              <a href="/privacy" className="underline">
+              <a href="/privacy" className="font-medium text-blue-700 underline-offset-2 hover:underline">
                 Privacy
               </a>{" "}
               ·{" "}
-              <a href="/refund" className="underline">
+              <a href="/refund" className="font-medium text-blue-700 underline-offset-2 hover:underline">
                 Refund Policy
               </a>
             </footer>

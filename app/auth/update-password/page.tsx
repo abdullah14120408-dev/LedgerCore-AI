@@ -32,7 +32,7 @@ export default function UpdatePasswordPage() {
 
   if (!supabase) {
     return (
-      <div className="mx-auto max-w-md space-y-4 rounded-2xl border border-slate-200 bg-white p-6">
+      <div className="mx-auto max-w-md space-y-4 rounded-2xl border border-slate-200/90 bg-white shadow-[0_2px_12px_rgba(11,31,58,0.07)] p-6">
         <h1 className="text-2xl font-bold">Set a new password</h1>
         <p className="text-sm text-slate-600">
           Supabase is not configured, so password reset is unavailable.
@@ -45,7 +45,7 @@ export default function UpdatePasswordPage() {
   }
 
   return (
-    <div className="mx-auto max-w-md rounded-2xl border border-slate-200 bg-white p-6">
+    <div className="mx-auto max-w-md rounded-2xl border border-slate-200/90 bg-white shadow-[0_2px_12px_rgba(11,31,58,0.07)] p-6">
       <h1 className="text-2xl font-bold">Set a new password</h1>
       <p className="mt-2 text-sm text-slate-600">
         Enter a new password for your account. This page is reached from the
@@ -78,7 +78,7 @@ export default function UpdatePasswordPage() {
         <button
           type="submit"
           disabled={loading}
-          className="w-full rounded-xl bg-slate-900 px-4 py-3 text-sm font-semibold text-white disabled:opacity-40"
+          className="w-full rounded-xl bg-blue-700 px-4 py-3 text-sm font-semibold text-white disabled:opacity-40"
         >
           {loading ? "Saving…" : "Save new password"}
         </button>

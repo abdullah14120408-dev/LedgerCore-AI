@@ -97,7 +97,7 @@ export default function AssistantPage() {
         </p>
       </header>
 
-      <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6">
+      <div className="space-y-4 rounded-2xl border border-slate-200/90 bg-white shadow-[0_2px_12px_rgba(11,31,58,0.07)] p-6">
         {messages.length === 0 && (
           <p className="text-sm text-slate-500">
             No messages yet. Try asking about a KPI from your figures, or ask
@@ -109,7 +109,7 @@ export default function AssistantPage() {
             key={`${m.role}-${i}`}
             className={`rounded-xl p-4 text-sm ${
               m.role === "user"
-                ? "ml-auto max-w-xl bg-slate-900 text-white"
+                ? "ml-auto max-w-xl bg-blue-700 text-white"
                 : "bg-slate-100 text-slate-800"
             }`}
           >
@@ -153,7 +153,7 @@ export default function AssistantPage() {
           type="button"
           onClick={() => void send()}
           disabled={loading || input.trim().length === 0}
-          className="rounded-xl bg-slate-900 px-5 py-3 text-sm font-semibold text-white disabled:opacity-40"
+          className="rounded-xl bg-blue-700 px-5 py-3 text-sm font-semibold text-white disabled:opacity-40"
         >
           Send
         </button>

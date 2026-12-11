@@ -10,7 +10,7 @@ export default function PrivacyPage() {
           service to paying customers.
         </p>
       </header>
-      <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 text-sm text-slate-700">
+      <section className="space-y-4 rounded-2xl border border-slate-200/90 bg-white shadow-[0_2px_12px_rgba(11,31,58,0.07)] p-6 text-sm text-slate-700">
         <h2 className="font-semibold text-slate-900">1. What is stored</h2>
         <p>
           When Supabase is configured, your account, profile, calculations,

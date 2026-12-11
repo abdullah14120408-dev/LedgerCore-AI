@@ -60,7 +60,7 @@ export default function DashboardPage() {
         </p>
         <a
           href="/billing"
-          className="mt-4 inline-block rounded-full bg-slate-900 px-5 py-2 text-sm font-semibold text-white hover:bg-slate-700"
+          className="mt-4 inline-block rounded-full bg-blue-700 px-5 py-2 text-sm font-semibold text-white hover:bg-blue-600"
         >
           Subscription and Billing — view plans and upgrade
         </a>
@@ -70,7 +70,7 @@ export default function DashboardPage() {
         {stats.map((s) => (
           <div
             key={s.label}
-            className="rounded-2xl border border-slate-200 bg-white p-5"
+            className="rounded-2xl border border-slate-200/90 bg-white shadow-[0_2px_12px_rgba(11,31,58,0.07)] p-5"
           >
             <p className="text-3xl font-bold">{s.value}</p>
             <p className="mt-1 text-sm text-slate-500">{s.label}</p>
@@ -78,7 +78,7 @@ export default function DashboardPage() {
         ))}
       </section>
 
-      <section className="rounded-2xl border border-slate-200 bg-white p-6">
+      <section className="rounded-2xl border border-slate-200/90 bg-white shadow-[0_2px_12px_rgba(11,31,58,0.07)] p-6">
         <h2 className="font-semibold">Usage this month</h2>
         <ul className="mt-3 space-y-2 text-sm text-slate-600">
           <li>
@@ -101,7 +101,7 @@ export default function DashboardPage() {
       </section>
 
       <section className="grid gap-6 md:grid-cols-2">
-        <div className="rounded-2xl border border-slate-200 bg-white p-6">
+        <div className="rounded-2xl border border-slate-200/90 bg-white shadow-[0_2px_12px_rgba(11,31,58,0.07)] p-6">
           <h2 className="font-semibold">Recent tools</h2>
           {calculations.length === 0 ? (
             <p className="mt-3 text-sm text-slate-500">
@@ -122,7 +122,7 @@ export default function DashboardPage() {
             </ul>
           )}
         </div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-6">
+        <div className="rounded-2xl border border-slate-200/90 bg-white shadow-[0_2px_12px_rgba(11,31,58,0.07)] p-6">
           <h2 className="font-semibold">Recent documents</h2>
           {documents.length === 0 ? (
             <p className="mt-3 text-sm text-slate-500">
@@ -151,7 +151,7 @@ export default function DashboardPage() {
         </div>
       </section>
 
-      <section className="rounded-2xl border border-slate-200 bg-white p-6">
+      <section className="rounded-2xl border border-slate-200/90 bg-white shadow-[0_2px_12px_rgba(11,31,58,0.07)] p-6">
         <h2 className="font-semibold">Recent activity</h2>
         {activity.length === 0 ? (
           <p className="mt-3 text-sm text-slate-500">
@@ -179,7 +179,7 @@ export default function DashboardPage() {
       </section>
 
       {reports.length > 0 && (
-        <section className="rounded-2xl border border-slate-200 bg-white p-6">
+        <section className="rounded-2xl border border-slate-200/90 bg-white shadow-[0_2px_12px_rgba(11,31,58,0.07)] p-6">
           <h2 className="font-semibold">Recent reports</h2>
           <ul className="mt-3 space-y-2 text-sm">
             {reports.slice(0, 5).map((r) => (

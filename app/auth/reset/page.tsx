@@ -35,7 +35,7 @@ export default function ResetPage() {
 
   if (!supabase) {
     return (
-      <div className="mx-auto max-w-md space-y-4 rounded-2xl border border-slate-200 bg-white p-6">
+      <div className="mx-auto max-w-md space-y-4 rounded-2xl border border-slate-200/90 bg-white shadow-[0_2px_12px_rgba(11,31,58,0.07)] p-6">
         <h1 className="text-2xl font-bold">Reset password</h1>
         <p className="text-sm text-slate-600">
           Supabase is not configured, so password reset is unavailable. Set
@@ -54,7 +54,7 @@ export default function ResetPage() {
   }
 
   return (
-    <div className="mx-auto max-w-md rounded-2xl border border-slate-200 bg-white p-6">
+    <div className="mx-auto max-w-md rounded-2xl border border-slate-200/90 bg-white shadow-[0_2px_12px_rgba(11,31,58,0.07)] p-6">
       <h1 className="text-2xl font-bold">Reset password</h1>
       <form onSubmit={onSubmit} className="mt-6 space-y-4">
         <div>
@@ -83,7 +83,7 @@ export default function ResetPage() {
         <button
           type="submit"
           disabled={loading}
-          className="w-full rounded-xl bg-slate-900 px-4 py-3 text-sm font-semibold text-white disabled:opacity-40"
+          className="w-full rounded-xl bg-blue-700 px-4 py-3 text-sm font-semibold text-white disabled:opacity-40"
         >
           {loading ? "Sending…" : "Send reset link"}
         </button>

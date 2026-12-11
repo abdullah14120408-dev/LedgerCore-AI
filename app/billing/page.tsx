@@ -195,7 +195,7 @@ export default function BillingPage() {
         </p>
       )}
 
-      <section className="rounded-2xl border border-slate-200 bg-white p-6">
+      <section className="rounded-2xl border border-slate-200/90 bg-white shadow-[0_2px_12px_rgba(11,31,58,0.07)] p-6">
         <h2 className="font-semibold">Usage this month</h2>
         <p className="mt-1 text-xs text-slate-500">
           {usageSource === "supabase"
@@ -228,14 +228,14 @@ export default function BillingPage() {
               key={plan.id}
               className={`rounded-2xl border bg-white p-6 ${
                 isCurrent
-                  ? "border-slate-900 ring-2 ring-slate-900"
+                  ? "border-blue-700 ring-2 ring-blue-600"
                   : "border-slate-200"
               }`}
             >
               <div className="flex items-center justify-between">
                 <h2 className="text-lg font-bold">{plan.name}</h2>
                 {isCurrent && (
-                  <span className="rounded-full bg-slate-900 px-3 py-1 text-xs font-semibold text-white">
+                  <span className="rounded-full bg-blue-700 px-3 py-1 text-xs font-semibold text-white">
                     Current plan
                   </span>
                 )}
@@ -256,7 +256,7 @@ export default function BillingPage() {
                 type="button"
                 onClick={() => selectPlan(plan)}
                 disabled={isCurrent || busy || (plan.id !== "FREE" && !paddleReady)}
-                className="mt-5 w-full rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-40"
+                className="mt-5 w-full rounded-xl bg-blue-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-40"
               >
                 {isCurrent
                   ? "Current plan"

@@ -131,7 +131,7 @@ export default function DocumentsPage() {
             onDragLeave={() => setDragOver(false)}
             onDrop={onDrop}
             onClick={() => inputRef.current?.click()}
-            className={`cursor-pointer rounded-xl border-2 border-dashed p-8 text-center text-sm ${dragOver ? "border-slate-900 bg-slate-50" : "border-slate-300"}`}
+            className={`cursor-pointer rounded-xl border-2 border-dashed p-8 text-center text-sm ${dragOver ? "border-blue-700 bg-slate-50" : "border-slate-300"}`}
           >
             <p className="font-semibold">Drop files here, or click to choose files</p>
             <p className="mt-1 text-slate-500">Multiple files allowed. Upload progress is not simulated — each file shows its real state: queued, reading, parsed or failed.</p>

@@ -4,7 +4,7 @@
 // the top header on every page.
 export default function HistoryArrows() {
   const btn =
-    "inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-300 bg-white text-base leading-none text-slate-700 hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-slate-400";
+    "inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-300 bg-white text-base leading-none text-slate-700 hover:border-blue-300 hover:bg-blue-50 hover:text-blue-800 focus:outline-none focus:ring-2 focus:ring-blue-200";
   return (
     <div className="flex shrink-0 items-center gap-1.5">
       <button

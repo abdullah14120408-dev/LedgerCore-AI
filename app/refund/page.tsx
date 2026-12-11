@@ -9,7 +9,7 @@ export default function RefundPage() {
           service to paying customers.
         </p>
       </header>
-      <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 text-sm text-slate-700">
+      <section className="space-y-4 rounded-2xl border border-slate-200/90 bg-white shadow-[0_2px_12px_rgba(11,31,58,0.07)] p-6 text-sm text-slate-700">
         <p>
           Paddle is the merchant of record for LedgerCore AI subscriptions.
           If you were charged in error or a subscription did not start,

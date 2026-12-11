@@ -87,7 +87,7 @@ export default function SettingsPage() {
 
       <form
         onSubmit={onSaveProfile}
-        className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6"
+        className="space-y-4 rounded-2xl border border-slate-200/90 bg-white shadow-[0_2px_12px_rgba(11,31,58,0.07)] p-6"
       >
         <h2 className="font-semibold">Profile</h2>
         <div>
@@ -142,13 +142,13 @@ export default function SettingsPage() {
         )}
         <button
           type="submit"
-          className="rounded-xl bg-slate-900 px-5 py-2 text-sm font-semibold text-white"
+          className="rounded-xl bg-blue-700 px-5 py-2 text-sm font-semibold text-white"
         >
           Save profile
         </button>
       </form>
 
-      <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6">
+      <section className="space-y-4 rounded-2xl border border-slate-200/90 bg-white shadow-[0_2px_12px_rgba(11,31,58,0.07)] p-6">
         <h2 className="font-semibold">Notifications</h2>
         {(
           [

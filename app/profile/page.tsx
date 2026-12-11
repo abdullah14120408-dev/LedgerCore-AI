@@ -134,7 +134,7 @@ export default function ProfilePage() {
         <h1 className="text-3xl font-bold">User Profile</h1>
       </header>
 
-      <section className="rounded-2xl border border-slate-200 bg-white p-6">
+      <section className="rounded-2xl border border-slate-200/90 bg-white shadow-[0_2px_12px_rgba(11,31,58,0.07)] p-6">
         <dl className="space-y-3 text-sm">
           <div className="flex justify-between gap-4">
             <dt className="text-slate-500">Name</dt>
@@ -166,15 +166,15 @@ export default function ProfilePage() {
       </section>
 
       <section className="grid grid-cols-3 gap-4">
-        <div className="rounded-2xl border border-slate-200 bg-white p-5">
+        <div className="rounded-2xl border border-slate-200/90 bg-white shadow-[0_2px_12px_rgba(11,31,58,0.07)] p-5">
           <p className="text-2xl font-bold">{calcCount}</p>
           <p className="mt-1 text-sm text-slate-500">Saved calculations</p>
         </div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-5">
+        <div className="rounded-2xl border border-slate-200/90 bg-white shadow-[0_2px_12px_rgba(11,31,58,0.07)] p-5">
           <p className="text-2xl font-bold">{docCount}</p>
           <p className="mt-1 text-sm text-slate-500">Documents</p>
         </div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-5">
+        <div className="rounded-2xl border border-slate-200/90 bg-white shadow-[0_2px_12px_rgba(11,31,58,0.07)] p-5">
           <p className="text-2xl font-bold">{reportCount}</p>
           <p className="mt-1 text-sm text-slate-500">Reports</p>
         </div>
@@ -208,7 +208,7 @@ export default function ProfilePage() {
         </button>
       </section>
 
-      <section className="rounded-2xl border border-slate-200 bg-white p-6">
+      <section className="rounded-2xl border border-slate-200/90 bg-white shadow-[0_2px_12px_rgba(11,31,58,0.07)] p-6">
         <h2 className="font-semibold">Session</h2>
         <p className="mt-1 text-sm text-slate-600">
           {supabase
@@ -224,7 +224,7 @@ export default function ProfilePage() {
           type="button"
           onClick={() => void onLogout()}
           disabled={loggingOut}
-          className="mt-4 rounded-xl bg-slate-900 px-5 py-2 text-sm font-semibold text-white disabled:opacity-40"
+          className="mt-4 rounded-xl bg-blue-700 px-5 py-2 text-sm font-semibold text-white disabled:opacity-40"
         >
           {loggingOut ? "Logging out…" : "Log out"}
         </button>

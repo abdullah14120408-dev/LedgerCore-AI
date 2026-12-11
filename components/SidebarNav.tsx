@@ -126,7 +126,7 @@ export function SidebarNav() {
     <nav className="flex-1 space-y-6 overflow-y-auto px-4 py-6">
       {visibleNav(signedIn, isOwner).map((group) => (
         <div key={group.section}>
-          <p className="px-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
+          <p className="px-2 text-[11px] font-bold uppercase tracking-[0.14em] text-blue-300/60">
             {group.section}
           </p>
           <ul className="mt-2 space-y-1">
@@ -134,7 +134,7 @@ export function SidebarNav() {
               <li key={item.href}>
                 <a
                   href={item.href}
-                  className="block rounded-lg px-3 py-2 text-sm text-slate-300 hover:bg-slate-800 hover:text-white"
+                  className="block rounded-lg px-3 py-2 text-sm font-medium text-blue-100/85 transition hover:bg-white/10 hover:text-white"
                 >
                   {item.label}
                 </a>
@@ -158,7 +158,7 @@ export function MobileNav() {
           <a
             key={item.href}
             href={item.href}
-            className="whitespace-nowrap rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-200"
+            className="whitespace-nowrap rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-medium text-slate-700 shadow-sm hover:border-blue-300 hover:bg-blue-50 hover:text-blue-800"
           >
             {item.label}
           </a>

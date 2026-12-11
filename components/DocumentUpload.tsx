@@ -75,7 +75,7 @@ export default function DocumentUpload({
     : [];
 
   return (
-    <div className="mb-4 rounded-xl border border-slate-200 bg-slate-50 p-4">
+    <div className="mb-4 rounded-xl border border-blue-100 bg-blue-50/60 p-4">
       <p className="text-sm font-semibold">{label}</p>
       <p className="mt-1 text-xs text-slate-500">
         PDF, image (OCR in your browser), Excel, Word or CSV — max 10 MB. The extracted
@@ -87,7 +87,7 @@ export default function DocumentUpload({
         onDragLeave={() => setDragOver(false)}
         onDrop={onDrop}
         onClick={() => inputRef.current?.click()}
-        className={`mt-3 cursor-pointer rounded-xl border-2 border-dashed p-4 text-center text-sm ${dragOver ? "border-slate-900 bg-white" : "border-slate-300 bg-white"}`}
+        className={`mt-3 cursor-pointer rounded-xl border-2 border-dashed p-4 text-center text-sm ${dragOver ? "border-blue-700 bg-white" : "border-slate-300 bg-white"}`}
       >
         Drop a file here, or click to choose a file
       </div>

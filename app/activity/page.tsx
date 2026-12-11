@@ -22,7 +22,7 @@ export default function ActivityPage() {
         </p>
       </header>
 
-      <div className="rounded-2xl border border-slate-200 bg-white p-6">
+      <div className="rounded-2xl border border-slate-200/90 bg-white shadow-[0_2px_12px_rgba(11,31,58,0.07)] p-6">
         {activity.length === 0 ? (
           <p className="text-sm text-slate-500">
             No activity yet. Calculations, uploads, reports and workflow runs

@@ -75,7 +75,7 @@ export default function IntegrationsPage() {
         {INTEGRATIONS.map((ig) => (
           <div
             key={ig.id}
-            className="rounded-2xl border border-slate-200 bg-white p-6"
+            className="rounded-2xl border border-slate-200/90 bg-white shadow-[0_2px_12px_rgba(11,31,58,0.07)] p-6"
           >
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
@@ -108,7 +108,7 @@ export default function IntegrationsPage() {
         ))}
       </div>
 
-      <p className="rounded-2xl border border-slate-200 bg-white p-4 text-sm text-slate-600">
+      <p className="rounded-2xl border border-slate-200/90 bg-white shadow-[0_2px_12px_rgba(11,31,58,0.07)] p-4 text-sm text-slate-600">
         Never paste API keys, tokens or passwords into this page. Credentials
         belong in server-side environment variables (.env.local), never in the
         browser.

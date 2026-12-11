@@ -23,7 +23,7 @@ export default function EmiCalculator() {
   }
 
   const input =
-    "w-full rounded-lg border border-slate-300 px-3 py-2 focus:border-slate-900 focus:outline-none";
+    "w-full rounded-lg border border-slate-300 px-3 py-2 focus:border-blue-700 focus:outline-none";
 
   return (
     <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
@@ -55,7 +55,7 @@ export default function EmiCalculator() {
       {result && (
         <div className="mt-5">
           <div className="grid gap-3 sm:grid-cols-3">
-            <div className="rounded-xl bg-slate-900 p-4 text-white">
+            <div className="rounded-xl bg-blue-700 p-4 text-white">
               <p className="text-xs uppercase tracking-wide text-slate-300">Monthly EMI</p>
               <p className="mt-1 text-2xl font-bold">Rs {fmt(result.emi)}</p>
             </div>

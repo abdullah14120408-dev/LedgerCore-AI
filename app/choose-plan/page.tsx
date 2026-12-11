@@ -108,14 +108,14 @@ export default function ChoosePlanPage() {
               key={plan.id}
               className={`rounded-2xl border bg-white p-6 shadow-sm ${
                 isCurrent
-                  ? "border-slate-900 ring-2 ring-slate-900"
+                  ? "border-blue-700 ring-2 ring-blue-600"
                   : "border-slate-200"
               }`}
             >
               <div className="flex items-center justify-between">
                 <h2 className="text-lg font-bold">{plan.name}</h2>
                 {isCurrent && (
-                  <span className="rounded-full bg-slate-900 px-3 py-1 text-xs font-semibold text-white">
+                  <span className="rounded-full bg-blue-700 px-3 py-1 text-xs font-semibold text-white">
                     Current plan
                   </span>
                 )}
@@ -136,7 +136,7 @@ export default function ChoosePlanPage() {
                 type="button"
                 onClick={() => selectPlan(plan)}
                 disabled={busy || (plan.id !== "FREE" && !isCurrent && !paddleReady)}
-                className="mt-5 w-full rounded-xl bg-slate-900 px-4 py-3 text-sm font-semibold text-white disabled:opacity-40"
+                className="mt-5 w-full rounded-xl bg-blue-700 px-4 py-3 text-sm font-semibold text-white disabled:opacity-40"
               >
                 {isCurrent
                   ? `Continue with ${plan.name}`

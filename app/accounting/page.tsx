@@ -711,7 +711,7 @@ export default function AccountingPage() {
               Progress: {closeDone} of {CLOSE_TASKS.length} complete
             </p>
             <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200">
-              <div className="h-full bg-slate-900" style={{ width: `${(closeDone / CLOSE_TASKS.length) * 100}%` }} />
+              <div className="h-full bg-blue-700" style={{ width: `${(closeDone / CLOSE_TASKS.length) * 100}%` }} />
             </div>
             <ul className="space-y-2">
               {CLOSE_TASKS.map((task, i) => (

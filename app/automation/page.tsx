@@ -133,7 +133,7 @@ export default function AutomationPage() {
           return (
             <div
               key={wf.id}
-              className="rounded-2xl border border-slate-200 bg-white p-6"
+              className="rounded-2xl border border-slate-200/90 bg-white shadow-[0_2px_12px_rgba(11,31,58,0.07)] p-6"
             >
               <div className="flex items-start justify-between gap-3">
                 <h2 className="font-semibold">{wf.name}</h2>
@@ -166,7 +166,7 @@ export default function AutomationPage() {
                   type="button"
                   onClick={() => void runWorkflow(wf)}
                   disabled={s === "running" || s === "awaiting-approval"}
-                  className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-40"
+                  className="rounded-xl bg-blue-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-40"
                 >
                   Run
                 </button>
@@ -185,7 +185,7 @@ export default function AutomationPage() {
         })}
       </div>
 
-      <section className="rounded-2xl border border-slate-200 bg-white p-6">
+      <section className="rounded-2xl border border-slate-200/90 bg-white shadow-[0_2px_12px_rgba(11,31,58,0.07)] p-6">
         <h2 className="font-semibold">Workflow execution log</h2>
         {log.length === 0 ? (
           <p className="mt-3 text-sm text-slate-500">
