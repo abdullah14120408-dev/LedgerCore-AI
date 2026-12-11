@@ -16,5 +16,6 @@ export function Result({ label, value }: { label: string; value: string }) {
 export function ErrorBox({ msg }: { msg: string }) { return msg ? <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{msg}</p> : null; }
 export function Note({ children }: { children: ReactNode }) { return <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">{children}</p>; }
 export function Num({ label, value, onChange, step }: { label: string; value: string; onChange: (v: string) => void; step?: string }) {
-  return <Field label={label}><input className={inputCls} type="number" step={step ?? "any"} value={value} onChange={(e) => onChange(e.target.value)} /></Field>;
+  void step;
+  return <Field label={label}><input className={inputCls} type="text" inputMode="decimal" autoComplete="off" placeholder="e.g. 1250000" value={value} onChange={(e) => onChange(e.target.value.replace(/[,\s]/g, ""))} /></Field>;
 }

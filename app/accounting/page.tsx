@@ -15,6 +15,7 @@ import { saveCalculation, getClients, saveClients } from "../../lib/store";
 import type { ClientProfile } from "../../lib/store";
 import DocumentUpload from "../../components/DocumentUpload";
 import { extractedToText } from "../../lib/extract-document";
+import { extractNamedValues, FINANCIAL_ALIASES } from "../../lib/extract-values";
 
 const TOOLS = [
   { id: "categorise", label: "Transaction Categorisation" },
@@ -531,7 +532,15 @@ export default function AccountingPage() {
       {tab === "reconciliation" && (
         <Card title="Bank Reconciliation" desc="Paste the same line format (date,description,amount) for the bank statement and for the books. Matches are exact amounts within 3 days.">
           <div className="space-y-4">
-            <DocumentUpload label="Upload a bank statement to extract its transactions" onExtracted={(r) => setBankText(extractedToText(r))} />
+            <DocumentUpload label="Upload a bank statement to extract its transactions" onExtracted={(r) => {
+              setBankText(extractedToText(r));
+              const v = extractNamedValues(r, {
+                bankBalance: ["bank statement ending balance", "stated bank balance", "bank ending balance", "bank balance", "closing balance", "ending balance"],
+                bookBalance: ["book ending balance", "stated book balance", "book balance"],
+              });
+              if (v.bankBalance) setBankBalance(v.bankBalance);
+              if (v.bookBalance) setBookBalance(v.bookBalance);
+            }} />
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Bank statement">
                 <textarea className={inputCls} rows={8} value={bankText} onChange={(e) => setBankText(e.target.value)} />
@@ -731,7 +740,23 @@ export default function AccountingPage() {
       {tab === "statements" && (
         <Card title="Financial Statement Generator" desc="Enter the figures for the period. Leave a field blank only if it does not apply — blanks are flagged as missing data, never assumed to be zero in the balance check.">
           <div className="space-y-4">
-            <DocumentUpload />
+            <DocumentUpload onExtracted={(r) => {
+              const v = extractNamedValues(r, {
+                ...FINANCIAL_ALIASES,
+                cfOp: ["cash flow from operating activities", "cash flow operating", "operating cash flow", "cash flow from operations"],
+                cfInv: ["cash flow from investing activities", "cash flow investing", "investing cash flow", "cash flow from investing"],
+                cfFin: ["cash flow from financing activities", "cash flow financing", "financing cash flow", "cash flow from financing"],
+              });
+              if (v.revenue) setFsRevenue(v.revenue);
+              if (v.cogs) setFsCogs(v.cogs);
+              if (v.expenses) setFsOpex(v.expenses);
+              if (v.assets) setFsAssets(v.assets);
+              if (v.liabilities) setFsLiab(v.liabilities);
+              if (v.equity) setFsEquity(v.equity);
+              if (v.cfOp) setFsCfOp(v.cfOp);
+              if (v.cfInv) setFsCfInv(v.cfInv);
+              if (v.cfFin) setFsCfFin(v.cfFin);
+            }} />
             <div className="grid gap-3 sm:grid-cols-3">
               <Num label="Revenue" value={fsRevenue} onChange={setFsRevenue} />
               <Num label="COGS" value={fsCogs} onChange={setFsCogs} />
@@ -799,7 +824,11 @@ export default function AccountingPage() {
       {tab === "tax" && (
         <Card title="Tax Preparation" desc="Enter your own tax brackets — LedgerCore never invents rates and never files returns.">
           <div className="space-y-4">
-            <DocumentUpload label="Upload tax brackets to extract them (upTo,ratePercent per line)" onExtracted={(r) => setTaxBracketsText(extractedToText(r))} />
+            <DocumentUpload label="Upload tax brackets to extract them (upTo,ratePercent per line)" onExtracted={(r) => {
+              setTaxBracketsText(extractedToText(r));
+              const v = extractNamedValues(r, { taxIncome: ["taxable income"] });
+              if (v.taxIncome) setTaxIncome(v.taxIncome);
+            }} />
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label="Country">
                 <input className={inputCls} value={taxCountry} onChange={(e) => setTaxCountry(e.target.value)} placeholder="e.g. Pakistan" />

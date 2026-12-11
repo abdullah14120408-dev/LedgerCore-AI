@@ -36,6 +36,7 @@ import { analyseFigures, summariseText } from "../../lib/ai-engine";
 import EmiCalculator from "../../components/EmiCalculator";
 import DocumentUpload from "../../components/DocumentUpload";
 import { extractedToText } from "../../lib/extract-document";
+import { extractNamedValues, FINANCIAL_ALIASES } from "../../lib/extract-values";
 
 /** Numbers from an extraction, only when every value is numeric. */
 function numbersFromExtraction(r: { text?: string; rows?: string[][] }): string | null {
@@ -229,7 +230,15 @@ function ExtractorTool({ onSaved }: { onSaved: () => void }) {
       title="Financial Data Extractor"
       desc="Paste CSV text (columns: field,value,source) or type figures manually. Nothing is invented — only the values you supply are shown, with their source."
     >
-      <DocumentUpload onExtracted={(r) => setCsv(extractedToText(r))} />
+      <DocumentUpload onExtracted={(r) => {
+        setCsv(extractedToText(r));
+        const v = extractNamedValues(r, FINANCIAL_ALIASES);
+        if (v.revenue) setRevenue(v.revenue);
+        if (v.expenses) setExpenses(v.expenses);
+        if (v.assets) setAssets(v.assets);
+        if (v.liabilities) setLiabilities(v.liabilities);
+        if (v.equity) setEquity(v.equity);
+      }} />
       <Field label="CSV text — one row per line, e.g. revenue,1250000,Q1 report">
         <textarea
           className={inputCls}
@@ -419,7 +428,17 @@ function ReportTool({ onSaved }: { onSaved: () => void }) {
 
   return (
     <Card title="Report Generator" desc="Generate an Income Statement, Balance Sheet and Cash Flow summary from the figures you enter. Blank fields count as 0.">
-      <DocumentUpload />
+      <DocumentUpload onExtracted={(r) => {
+        const v = extractNamedValues(r, FINANCIAL_ALIASES);
+        if (v.revenue) setRevenue(v.revenue);
+        if (v.cogs) setCogs(v.cogs);
+        if (v.expenses) setOpex(v.expenses);
+        if (v.assets) setAssets(v.assets);
+        if (v.liabilities) setLiabilities(v.liabilities);
+        if (v.equity) setEquity(v.equity);
+        if (v.cashIn) setCashIn(v.cashIn);
+        if (v.cashOut) setCashOut(v.cashOut);
+      }} />
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Num label="Revenue" value={revenue} onChange={setRevenue} />
         <Num label="COGS" value={cogs} onChange={setCogs} />
@@ -542,7 +561,15 @@ function ReconTool({ onSaved }: { onSaved: () => void }) {
 
   return (
     <Card title="Reconciliation" desc="Match bank transactions against book transactions. A match needs the same amount and a date within 3 days. One transaction per line: date,description,amount.">
-      <DocumentUpload label="Upload a bank statement to extract its transactions" onExtracted={(r) => setBankText(extractedToText(r))} />
+      <DocumentUpload label="Upload a bank statement to extract its transactions" onExtracted={(r) => {
+        setBankText(extractedToText(r));
+        const v = extractNamedValues(r, {
+          bankBalance: ["stated bank balance", "bank statement ending balance", "bank ending balance", "bank balance", "closing balance", "ending balance"],
+          bookBalance: ["stated book balance", "book ending balance", "book balance"],
+        });
+        if (v.bankBalance) setBankBalance(v.bankBalance);
+        if (v.bookBalance) setBookBalance(v.bookBalance);
+      }} />
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Bank transactions">
           <textarea className={inputCls} rows={6} value={bankText} onChange={(e) => setBankText(e.target.value)} placeholder={"2026-01-05,Client payment,50000\n2026-01-06,Office rent,-20000"} />
@@ -659,7 +686,18 @@ function RiskTool({ onSaved }: { onSaved: () => void }) {
 
   return (
     <Card title="Risk Assessment" desc="A deterministic, rule-based risk score from the ratios you supply. Missing ratios are flagged, never assumed.">
-      <DocumentUpload />
+      <DocumentUpload onExtracted={(r) => {
+        const v = extractNamedValues(r, {
+          currentRatio: ["current ratio"],
+          debtToEquity: ["debt to equity ratio", "debt to equity", "debt equity ratio"],
+          interestCoverage: ["interest coverage ratio", "interest coverage"],
+          cashRatio: ["cash ratio"],
+        });
+        if (v.currentRatio) setCurrentRatio(v.currentRatio);
+        if (v.debtToEquity) setDebtToEquity(v.debtToEquity);
+        if (v.interestCoverage) setInterestCoverage(v.interestCoverage);
+        if (v.cashRatio) setCashRatio(v.cashRatio);
+      }} />
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Num label="Current ratio" value={currentRatio} onChange={setCurrentRatio} />
         <Num label="Debt-to-equity" value={debtToEquity} onChange={setDebtToEquity} />
@@ -725,7 +763,14 @@ function ScenarioTool({ onSaved }: { onSaved: () => void }) {
 
   return (
     <Card title="Scenario Analysis" desc="Compare base, optimistic and pessimistic cases. Enter the % change in revenue and expenses for each scenario relative to the base case.">
-      <DocumentUpload />
+      <DocumentUpload onExtracted={(r) => {
+        const v = extractNamedValues(r, {
+          baseRevenue: ["base revenue", ...FINANCIAL_ALIASES.revenue],
+          baseExpenses: ["base expenses", ...FINANCIAL_ALIASES.expenses],
+        });
+        if (v.baseRevenue) setBaseRevenue(v.baseRevenue);
+        if (v.baseExpenses) setBaseExpenses(v.baseExpenses);
+      }} />
       <div className="grid gap-4 sm:grid-cols-2">
         <Num label="Base revenue" value={baseRevenue} onChange={setBaseRevenue} />
         <Num label="Base expenses" value={baseExpenses} onChange={setBaseExpenses} />
@@ -857,15 +902,19 @@ function KpiTool({
     <Card title="KPI Dashboard" desc="Enter the figures you have. Only KPIs whose inputs are complete are shown; the rest are listed below with the inputs they still need. These same figures power the Financial Data Chatbot.">
       <DocumentUpload
         onExtracted={(r) => {
-          const lines = r.rows ?? (r.text ?? "").split("\n").map((l) => l.split(",").map((c) => c.trim()));
-          lines.forEach((cells) => {
-            if (cells.length < 2) return;
-            const name = cells[0].toLowerCase().replace(/[^a-z]/g, "");
-            const match = KPI_FIELDS.find(
-              (f) => f.key.toLowerCase() === name || f.label.toLowerCase().replace(/[^a-z]/g, "") === name,
-            );
-            if (match && Number.isFinite(Number(cells[1]))) onChange(match.key, cells[1]);
-          });
+          const aliases: Record<string, string[]> = {};
+          KPI_FIELDS.forEach((f) => { aliases[f.key] = [f.label, f.key.replace(/([A-Z])/g, " $1")]; });
+          aliases.revenue = [...FINANCIAL_ALIASES.revenue, ...aliases.revenue];
+          aliases.cogs = [...FINANCIAL_ALIASES.cogs, ...aliases.cogs];
+          aliases.operatingExpenses = [...FINANCIAL_ALIASES.expenses, ...aliases.operatingExpenses];
+          aliases.totalAssets = [...FINANCIAL_ALIASES.assets, ...aliases.totalAssets];
+          aliases.totalLiabilities = [...FINANCIAL_ALIASES.liabilities, ...aliases.totalLiabilities];
+          aliases.totalEquity = [...FINANCIAL_ALIASES.equity, ...aliases.totalEquity];
+          aliases.netIncome = ["net income", "net profit", "profit after tax"];
+          aliases.receivables = ["accounts receivable", "trade receivables", "receivables"];
+          aliases.totalDebt = ["total debt", "debt"];
+          const v = extractNamedValues(r, aliases);
+          KPI_FIELDS.forEach((f) => { if (v[f.key]) onChange(f.key, v[f.key]); });
         }}
       />
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
