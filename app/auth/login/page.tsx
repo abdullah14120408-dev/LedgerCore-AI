@@ -25,7 +25,7 @@ export default function LoginPage() {
       setError(signInError.message);
       return;
     }
-    router.push("/");
+    router.push("/choose-plan");
   }
 
   async function onGoogle() {

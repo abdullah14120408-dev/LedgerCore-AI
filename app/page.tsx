@@ -49,9 +49,11 @@ function LandingScreen() {
   );
 }
 
-// Main interface: after login, only the Workspace heading and the 3
-// big Finance / Accounting / Economics cards. Plan, usage, stats and
-// recent lists live on /dashboard (sidebar "Dashboard").
+// Main interface: after login, the Workspace heading, the 3 big
+// Finance / Accounting / Economics cards, and a clear Subscription
+// and Billing card below them so the plan is impossible to miss.
+// Plan, usage, stats and recent lists live on /dashboard (sidebar
+// "Dashboard").
 export default function HomePage() {
   const [authState, setAuthState] = useState<AuthState>(
     supabase ? "loading" : "demo",
@@ -113,6 +115,22 @@ export default function HomePage() {
           </a>
         ))}
       </section>
+
+      <a
+        href="/billing"
+        className="block rounded-3xl border-2 border-slate-900 bg-slate-900 p-8 text-center shadow-sm transition hover:bg-slate-700"
+      >
+        <span className="block text-2xl font-bold text-white">
+          Subscription and Billing
+        </span>
+        <span className="mt-2 block text-sm text-slate-300">
+          View plans and upgrade — see your current plan, usage limits and
+          pricing.
+        </span>
+        <span className="mt-5 inline-block rounded-full bg-white px-5 py-2 text-sm font-semibold text-slate-900">
+          View plans
+        </span>
+      </a>
     </div>
   );
 }

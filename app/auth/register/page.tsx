@@ -28,7 +28,7 @@ export default function RegisterPage() {
       return;
     }
     if (data.session) {
-      router.push("/");
+      router.push("/choose-plan");
     } else {
       setMessage(
         "Account created. Check your email for a confirmation link before logging in."

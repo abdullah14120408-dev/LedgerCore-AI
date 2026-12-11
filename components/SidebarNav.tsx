@@ -10,6 +10,7 @@ export const NAV: { section: string; items: { href: string; label: string }[] }[
       { href: "/", label: "Workspace" },
       { href: "/dashboard", label: "Dashboard" },
       { href: "/assistant", label: "AI Assistant" },
+      { href: "/billing", label: "Subscription and Billing" },
     ],
   },
   {
@@ -28,7 +29,6 @@ export const NAV: { section: string; items: { href: string; label: string }[] }[
       { href: "/auth/register", label: "Register" },
       { href: "/integrations", label: "Integrations" },
       { href: "/settings", label: "Settings" },
-      { href: "/billing", label: "Subscription and Billing" },
       { href: "/profile", label: "User Profile" },
       { href: "/admin", label: "Admin" },
     ],
@@ -37,7 +37,8 @@ export const NAV: { section: string; items: { href: string; label: string }[] }[
 
 const AUTH_ONLY_HREFS = new Set(["/auth/login", "/auth/register"]);
 const OWNER_ONLY_HREFS = new Set(["/admin"]);
-// "Subscription and Billing" is always visible in the sidebar,
+// "Subscription and Billing" sits in the Main group near the top of
+// the sidebar (and early in the mobile nav) and is always visible,
 // signed out and signed in (user request 2026-12-11).
 
 // True when a Supabase session exists. Starts false so server-rendered

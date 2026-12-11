@@ -58,6 +58,12 @@ export default function DashboardPage() {
           made up. Current plan:{" "}
           <span className="font-semibold text-slate-900">{plan.name}</span>
         </p>
+        <a
+          href="/billing"
+          className="mt-4 inline-block rounded-full bg-slate-900 px-5 py-2 text-sm font-semibold text-white hover:bg-slate-700"
+        >
+          Subscription and Billing — view plans and upgrade
+        </a>
       </header>
 
       <section className="grid grid-cols-2 gap-4 lg:grid-cols-4">

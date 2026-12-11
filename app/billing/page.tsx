@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { initializePaddle, type Paddle } from "@paddle/paddle-js";
+import { usePaddleCheckout } from "../../components/use-paddle-checkout";
 import { getPlan, logActivity, setPlan } from "../../lib/store";
 import { getUsage } from "../../lib/usage";
 import { getPlan as getPlanConfig, PLANS, type Plan } from "../../config/plans";
@@ -11,11 +11,10 @@ export default function BillingPage() {
   const [aiUsed, setAiUsed] = useState(0);
   const [docsUsed, setDocsUsed] = useState(0);
   const [workflowsUsed, setWorkflowsUsed] = useState(0);
-  const [notice, setNotice] = useState<string | null>(null);
   const [usageSource, setUsageSource] = useState<"supabase" | "local">("local");
-  const [busy, setBusy] = useState(false);
-  const [paddle, setPaddle] = useState<Paddle | null>(null);
-  const [paddleReady, setPaddleReady] = useState(false);
+  // Paddle.js checkout shared with the post-login choose-plan page.
+  const { notice, setNotice, busy, setBusy, paddleReady, checkoutPaddle } =
+    usePaddleCheckout();
 
   useEffect(() => {
     setPlanId(getPlan());
@@ -32,39 +31,6 @@ export default function BillingPage() {
       }
     } else if (params.get("checkout") === "cancelled") {
       setNotice("Checkout was cancelled — no payment was processed.");
-    }
-    // Load Paddle.js (live payment route) when a client token is set.
-    // Without a token the Paddle buttons stay disabled with an honest
-    // note; nothing is faked.
-    const token = process.env.NEXT_PUBLIC_PADDLE_CLIENT_TOKEN;
-    if (token) {
-      const env =
-        process.env.NEXT_PUBLIC_PADDLE_ENV === "production"
-          ? "production"
-          : "sandbox";
-      // eventCallback surfaces Paddle's real checkout error (code/detail)
-      // instead of only the overlay's generic "Something went wrong".
-      // Without it, a failed checkout leaves no diagnosable message.
-      void initializePaddle({
-        environment: env,
-        token,
-        eventCallback: (event) => {
-          if (event.name === "checkout.error") {
-            const detail =
-              (event as { detail?: string }).detail ??
-              (event as { code?: string }).code ??
-              "unknown error";
-            setNotice(
-              `Paddle checkout failed (${detail}). No payment was processed — please try again or contact support.`
-            );
-          }
-        },
-      })
-        .then((p) => {
-          setPaddle(p ?? null);
-          setPaddleReady(Boolean(p));
-        })
-        .catch(() => setPaddleReady(false));
     }
     // Prefer persistent server usage when signed in; fall back to the
     // local counters and label them as local (demo) below.
@@ -147,57 +113,6 @@ export default function BillingPage() {
       return;
     }
     void checkoutPaddle(plan.id);
-  }
-
-  async function checkoutPaddle(planId: string) {
-    setBusy(true);
-    setNotice(null);
-    try {
-      const res = await fetch("/api/paddle/checkout", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ planId }),
-      });
-      const data = (await res.json()) as {
-        priceId?: string;
-        customerEmail?: string;
-        customData?: { userId: string; planId: string };
-        successUrl?: string;
-        error?: string;
-      };
-      if (!res.ok || !data.priceId) {
-        setNotice(
-          data.error ??
-            "Checkout could not be started. Paddle is not configured — no payment was processed."
-        );
-        return;
-      }
-      if (!paddle) {
-        setNotice(
-          "Paddle.js did not load (no client token). Set NEXT_PUBLIC_PADDLE_CLIENT_TOKEN in Vercel — no payment was processed."
-        );
-        return;
-      }
-      // Paddle's CheckoutCustomerEmail type requires a real email string.
-      // Passing customer: { email: "" } when the session email is missing
-      // sends an invalid email to Paddle, which fails the checkout with
-      // only the generic "Something went wrong" overlay. Omit the
-      // customer object entirely when there is no email — Paddle then
-      // collects the email in the checkout form itself.
-      const email = (data.customerEmail ?? "").trim();
-      paddle.Checkout.open({
-        items: [{ priceId: data.priceId, quantity: 1 }],
-        ...(email ? { customer: { email } } : {}),
-        customData: data.customData ?? { userId: "", planId },
-        ...(data.successUrl
-          ? { settings: { successUrl: data.successUrl } }
-          : {}),
-      });
-    } catch {
-      setNotice("Checkout could not be started. Please try again.");
-    } finally {
-      setBusy(false);
-    }
   }
 
   async function checkoutStripe(planId: string) {
