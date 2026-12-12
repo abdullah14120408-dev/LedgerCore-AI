@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { getProfile, saveProfile } from "../../lib/store";
+import { CURRENCIES, formatMoney, getCurrency, setCurrency, type CurrencyCode } from "../../lib/currency";
 
 type Notifications = {
   emailNotifications: boolean;
@@ -25,8 +26,10 @@ export default function SettingsPage() {
   const [notifications, setNotifications] =
     useState<Notifications>(DEFAULT_NOTIFICATIONS);
   const [saved, setSaved] = useState(false);
+  const [currency, setCurrencyState] = useState<CurrencyCode>("PKR");
 
   useEffect(() => {
+    setCurrencyState(getCurrency());
     const p = getProfile();
     setName(p.name);
     setEmail(p.email);
@@ -147,6 +150,32 @@ export default function SettingsPage() {
           Save profile
         </button>
       </form>
+
+      <section className="space-y-4 rounded-2xl border border-slate-200/90 bg-white shadow-[0_2px_12px_rgba(11,31,58,0.07)] p-6">
+        <h2 className="font-semibold">Display currency</h2>
+        <p className="text-sm text-slate-600">
+          Results display in this currency for companies anywhere in the world.
+          This changes formatting only — amounts are never converted at an
+          invented exchange rate.
+        </p>
+        <label className="block text-sm font-medium">
+          Currency
+          <select
+            className="mt-1 w-full rounded-xl border border-slate-300 px-4 py-2 text-sm focus:border-slate-500 focus:outline-none dark:bg-slate-900"
+            value={currency}
+            onChange={(e) => {
+              const code = e.target.value as CurrencyCode;
+              setCurrencyState(code);
+              setCurrency(code);
+            }}
+          >
+            {CURRENCIES.map((c) => (
+              <option key={c.code} value={c.code}>{c.label}</option>
+            ))}
+          </select>
+        </label>
+        <p className="text-sm text-slate-600">Example: {formatMoney(1250000, currency)}</p>
+      </section>
 
       <section className="space-y-4 rounded-2xl border border-slate-200/90 bg-white shadow-[0_2px_12px_rgba(11,31,58,0.07)] p-6">
         <h2 className="font-semibold">Notifications</h2>

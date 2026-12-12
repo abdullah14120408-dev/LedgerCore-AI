@@ -7,6 +7,7 @@ import { saveCalculation, addReport, logActivity } from "../../lib/store";
 import { summariseText } from "../../lib/ai-engine";
 import DocumentUpload from "../../components/DocumentUpload";
 import ExportBar from "../../components/ExportBar";
+import AiInsights from "../../components/AiInsights";
 import { flattenToRows } from "../../lib/export";
 import { extractedToText } from "../../lib/extract-document";
 import { extractNumberSeries, parseLooseNumber, parseNumberList } from "../../lib/extract-values";
@@ -339,6 +340,7 @@ export default function EconomicsPage() {
         <div className="rounded-lg bg-green-50 px-3 py-2 dark:bg-green-950/40">
           <p className="text-sm text-green-700 dark:text-green-300">Saved: {lastSaved.title} — see Reports &amp; Saved History.</p>
           <ExportBar title={lastSaved.title} rows={[...flattenToRows(lastSaved.inputs, "Input"), ...flattenToRows(lastSaved.result, "Result")]} />
+          <AiInsights tool={lastSaved.title} workspace="Economics" inputs={lastSaved.inputs} result={lastSaved.result} />
         </div>
       )}
 

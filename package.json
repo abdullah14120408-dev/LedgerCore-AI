@@ -29,7 +29,7 @@
     "dev": "next dev",
     "lint": "next lint",
     "start": "next start",
-    "test": "node scripts/test-formulas.mjs && node scripts/test-extraction.mjs && node scripts/test-tools.mjs && node --experimental-strip-types scripts/test-export.mjs"
+    "test": "node scripts/test-formulas.mjs && node scripts/test-extraction.mjs && node scripts/test-tools.mjs && node --experimental-strip-types scripts/test-export.mjs && node --experimental-strip-types scripts/test-ai.mjs"
   },
   "version": "0.1.0"
 }

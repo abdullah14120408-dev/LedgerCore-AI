@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { ChangeEvent, DragEvent } from "react";
 import { Card, Field, ErrorBox, Note, btnCls, btnGhostCls, inputCls } from "../../components/ui";
+import { AiDocumentSummary } from "../../components/AiInsights";
 import { getDocuments, addDocument } from "../../lib/store";
 import type { DocRecord } from "../../lib/store";
 import { checkUsage, incrementUsage } from "../../lib/usage";
@@ -14,7 +15,7 @@ import {
 } from "../../lib/extract-document";
 
 type FileStatus = "queued" | "reading" | "parsed" | "failed";
-type UploadEntry = { name: string; size: number; type: string; status: FileStatus; detail: string; rowCount: number | null; preview: string[][] };
+type UploadEntry = { name: string; size: number; type: string; status: FileStatus; detail: string; rowCount: number | null; preview: string[][]; text?: string; rows?: string[][] };
 
 export default function DocumentsPage() {
   const [docs, setDocs] = useState<DocRecord[]>([]);
@@ -58,6 +59,8 @@ export default function DocumentsPage() {
           detail: extracted.detail,
           rowCount: extracted.rowCount,
           preview: extracted.preview,
+          text: extracted.text,
+          rows: extracted.rows,
         });
         addDocument({
           name: file.name,
@@ -140,6 +143,7 @@ export default function DocumentsPage() {
                   <p className="font-semibold">{u.name} <span className="font-normal text-slate-500">({(u.size / 1024).toFixed(1)} KB · {u.type})</span></p>
                   <p className="mt-1 text-sm">Status: <span className="font-semibold">{u.status}</span> — {u.detail}</p>
                   {u.rowCount !== null && <p className="mt-1 text-sm">Rows: {u.rowCount}</p>}
+                  {u.status === "parsed" && <AiDocumentSummary name={u.name} text={u.text} rows={u.rows} />}
                   {u.preview.length > 0 && (
                     <div className="mt-2 overflow-x-auto"><table className="w-full text-xs"><tbody>{u.preview.map((row, ri) => <tr key={ri}>{row.map((cell, ci) => <td key={ci} className="border-b px-2 py-1">{cell}</td>)}</tr>)}</tbody></table></div>
                   )}

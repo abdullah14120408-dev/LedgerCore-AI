@@ -36,6 +36,7 @@ import { analyseFigures, summariseText } from "../../lib/ai-engine";
 import EmiCalculator from "../../components/EmiCalculator";
 import DocumentUpload from "../../components/DocumentUpload";
 import ExportBar from "../../components/ExportBar";
+import AiInsights from "../../components/AiInsights";
 import { flattenToRows } from "../../lib/export";
 import { extractedToText } from "../../lib/extract-document";
 import { extractNamedValues, extractNamedValuesDetailed, extractNumberSeries, parseLooseNumber, parseNumberList as parseNumberListLib, FINANCIAL_ALIASES } from "../../lib/extract-values";
@@ -108,7 +109,8 @@ function SaveButton({
 }) {
   const [saved, setSaved] = useState(false);
   return (
-    <div className="mt-4 flex items-center gap-3">
+    <>
+    <div className="mt-4 flex flex-wrap items-center gap-3">
       <button
         type="button"
         className={btnGhostCls}
@@ -124,6 +126,8 @@ function SaveButton({
       {saved && <span className="text-sm text-green-700">Saved — see Reports &amp; Saved History.</span>}
       <ExportBar title={title} rows={[...flattenToRows(inputs, "Input"), ...flattenToRows(result, "Result")]} />
     </div>
+    <AiInsights tool={tool} workspace="Finance" inputs={inputs} result={result} />
+  </>
   );
 }
 

@@ -13,7 +13,7 @@ const WORKSPACES = [
     label: "Finance Workspace",
     card: "border-t-2 border-t-[#1d4e79] hover:border-slate-300 hover:shadow-[0_16px_36px_rgba(10,10,15,0.12)]",
     accent: "text-[#1d4e79] dark:text-sky-300",
-    button: "bg-[#0b1f3a] group-hover:bg-[#14304f]",
+    button: "bg-[#1d4e79] group-hover:bg-[#25679e]",
   },
   {
     href: "/accounting",
@@ -22,7 +22,7 @@ const WORKSPACES = [
     label: "Accounting Workspace",
     card: "border-t-2 border-t-[#14532d] hover:border-slate-300 hover:shadow-[0_16px_36px_rgba(10,10,15,0.12)]",
     accent: "text-[#14532d] dark:text-emerald-300",
-    button: "bg-[#0a0a0f] group-hover:bg-[#14532d]",
+    button: "bg-[#14532d] group-hover:bg-[#166534]",
   },
   {
     href: "/economics",
@@ -31,7 +31,7 @@ const WORKSPACES = [
     label: "Economics Workspace",
     card: "border-t-2 border-t-[#4c1d95] hover:border-slate-300 hover:shadow-[0_16px_36px_rgba(10,10,15,0.12)]",
     accent: "text-[#4c1d95] dark:text-violet-300",
-    button: "bg-[#0a0a0f] group-hover:bg-[#2e1065]",
+    button: "bg-[#4c1d95] group-hover:bg-[#5b21b6]",
   },
 ];
 

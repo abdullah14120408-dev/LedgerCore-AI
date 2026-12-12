@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { checkUsage, incrementUsage } from "../../lib/usage";
 import { getCalculations, getDocuments } from "../../lib/store";
 
 type ChatMessage = {
@@ -23,6 +24,8 @@ export default function AssistantPage() {
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [usage, setUsage] = useState<{ used: number; limit: number; plan: string } | null>(null);
+  useEffect(() => { setUsage(checkUsage("aiRequests")); }, []);
 
   async function send() {
     const question = input.trim();
@@ -66,6 +69,8 @@ export default function AssistantPage() {
         );
       }
       const data = (await res.json()) as AssistantResponse;
+      incrementUsage("aiRequests");
+      setUsage(checkUsage("aiRequests"));
       setMessages((prev) => [
         ...prev,
         {
@@ -94,6 +99,7 @@ export default function AssistantPage() {
         <p className="mt-1 text-slate-600">
           Ask about your own data — your saved calculations and documents.
           The assistant never invents figures, prices or tax rates.
+          {usage && <> AI requests this month: {usage.used}/{usage.limit} ({usage.plan} plan).</>}
         </p>
       </header>
 

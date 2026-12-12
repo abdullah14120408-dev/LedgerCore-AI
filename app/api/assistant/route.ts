@@ -46,6 +46,16 @@ function parseContext(value: unknown): EngineContext {
         text: typeof d.text === "string" ? d.text : undefined,
       }));
   }
+  if (typeof value.workspace === "string") ctx.workspace = value.workspace.slice(0, 80);
+  if (typeof value.tool === "string") ctx.tool = value.tool.slice(0, 120);
+  // Tool inputs/result for "Explain with AI" — bounded so a huge
+  // result cannot blow up the LLM prompt.
+  for (const key of ["inputs", "result"] as const) {
+    if (value[key] !== undefined) {
+      const json = JSON.stringify(value[key]);
+      if (json && json.length <= 20000) ctx[key] = value[key];
+    }
+  }
   if (Array.isArray(value.history)) {
     ctx.history = value.history
       .filter((h): h is Record<string, unknown> => isRecord(h))

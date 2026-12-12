@@ -1,5 +1,6 @@
 "use client";
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { formatMoney, getCurrency, type CurrencyCode } from "../lib/currency";
 import { parseLooseNumber } from "../lib/extract-values";
 export const fmt = (n: number) => n.toLocaleString("en-PK", { maximumFractionDigits: 2, minimumFractionDigits: 2 });
 export const inputCls = "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-inner shadow-slate-100 transition placeholder:text-slate-400 focus:border-[#0f6cbd] focus:outline-none focus:ring-4 focus:ring-[#0f6cbd]/15 dark:border-slate-700 dark:bg-[#0d1521] dark:text-slate-100 dark:shadow-none dark:placeholder:text-slate-500 dark:focus:border-teal-400 dark:focus:ring-teal-400/15";
@@ -12,7 +13,20 @@ export function Field({ label, children }: { label: string; children: ReactNode 
   return <label className="block text-sm font-medium">{label}<span className="mt-1 block">{children}</span></label>;
 }
 export function Result({ label, value }: { label: string; value: string }) {
-  return <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-4 dark:border-slate-700/60 dark:bg-[#0d1521]"><p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</p><p className="mt-1 text-xl font-bold tabular-nums text-[#0a0a0f] dark:text-slate-100">{value}</p></div>;
+  // Plain numeric results display in the user's chosen currency
+  // (Settings). Formatting only — amounts are never converted.
+  const [currency, setCurrencyState] = useState<CurrencyCode>("PKR");
+  useEffect(() => {
+    const update = () => setCurrencyState(getCurrency());
+    update();
+    window.addEventListener("lc-currency-changed", update);
+    return () => window.removeEventListener("lc-currency-changed", update);
+  }, []);
+  const plain = /^-?[\d,]+(\.\d+)?$/.test(value.trim())
+    ? Number(value.replace(/,/g, ""))
+    : null;
+  const display = plain !== null && Number.isFinite(plain) ? formatMoney(plain, currency) : value;
+  return <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-4 dark:border-slate-700/60 dark:bg-[#0d1521]"><p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</p><p className="mt-1 text-xl font-bold tabular-nums text-[#0a0a0f] dark:text-slate-100">{display}</p></div>;
 }
 export function ErrorBox({ msg }: { msg: string }) { return msg ? <p className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-400/30 dark:bg-red-950/40 dark:text-red-300">{msg}</p> : null; }
 export function Note({ children }: { children: ReactNode }) { return <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-400/30 dark:bg-amber-950/40 dark:text-amber-200">{children}</p>; }

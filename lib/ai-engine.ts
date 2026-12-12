@@ -3,11 +3,14 @@
 // key is configured (see app/api/assistant/route.ts). This module never
 // invents figures, prices, tax rates or citations.
 import { calculateKpis, riskScore, type KpiInput } from "./formulas.ts";
+import { explainResult, summariseDocument } from "./ai-insights.ts";
 
 export type EngineContext = {
   workspace?: string; tool?: string;
   documents?: { name: string; text?: string }[];
   figures?: Record<string, number | string | null | undefined>;
+  inputs?: unknown;
+  result?: unknown;
   history?: { tool: string; title: string }[];
 };
 
@@ -45,6 +48,13 @@ export function summariseText(text: string, maxSentences = 5): { summary: string
 
 export function answerFromData(question: string, ctx: EngineContext): { answer: string; sources: string[]; usedLlm: false } {
   const q = question.toLowerCase();
+  if (ctx.result !== undefined && /\b(explain|insight|mean|interpret|result)\b/.test(q)) {
+    const e = explainResult(ctx.tool ?? "Tool", ctx.inputs, ctx.result);
+    const parts = [e.headline + ".", ...e.insights];
+    if (e.risks.length) parts.push("Risks to review: " + e.risks.join(" "));
+    parts.push("Suggested next actions: " + e.actions.join(" "));
+    return { answer: parts.join(" "), sources: ["Your tool result"], usedLlm: false };
+  }
   const sources: string[] = [];
   if (ctx.documents?.length) sources.push(...ctx.documents.map((d) => `Document: ${d.name}`));
   if (ctx.figures) sources.push("Figures you entered in this workspace");
@@ -56,7 +66,7 @@ export function answerFromData(question: string, ctx: EngineContext): { answer: 
   }
   if (/\b(summar|summary|document)\b/.test(q) && ctx.documents?.length) {
     const doc = ctx.documents[0];
-    const s = doc.text ? summariseText(doc.text, 3) : { summary: `I have the document "${doc.name}" recorded, but no extracted text is available for it yet. Upload a CSV/XLSX or paste its text to summarise it.`, sourceNote: "No extracted text." };
+    const s = doc.text ? (() => { const d = summariseDocument(doc.text); const figs = d.keyFigures.map((f) => `${f.label}: ${f.value}`).join("; "); return { summary: [d.summary, figs && `Key figures: ${figs}.`, d.redFlags.length && `Red flags to review: ${d.redFlags.join(" ")}`].filter(Boolean).join(" "), sourceNote: d.source }; })() : { summary: `I have the document "${doc.name}" recorded, but no extracted text is available for it yet. Upload a CSV/XLSX or paste its text to summarise it.`, sourceNote: "No extracted text." };
     return { answer: s.summary, sources, usedLlm: false };
   }
   if (ctx.history?.length) return { answer: `You have used these tools recently: ${ctx.history.slice(0, 5).map((h) => h.title).join(", ")}. Ask me about a KPI, a document summary, or a calculation and I will answer only from your data.`, sources, usedLlm: false };

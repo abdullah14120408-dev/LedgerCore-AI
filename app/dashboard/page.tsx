@@ -89,9 +89,9 @@ export default function DashboardPage() {
             <li>Everything you save is in <a href="/reports" className="font-semibold text-white underline">Reports &amp; Saved History</a>.</li>
           </ol>
           <div className="mt-4 flex flex-wrap gap-2">
-            <a href="/finance" className="rounded-lg bg-white px-4 py-2 text-sm font-semibold text-[#0a0a0f] hover:bg-slate-100">Open Finance</a>
-            <a href="/accounting" className="rounded-lg bg-white/10 px-4 py-2 text-sm font-semibold text-white ring-1 ring-white/40 hover:bg-white/20">Open Accounting</a>
-            <a href="/economics" className="rounded-lg bg-white/10 px-4 py-2 text-sm font-semibold text-white ring-1 ring-white/40 hover:bg-white/20">Open Economics</a>
+            <a href="/finance" className="rounded-lg bg-[#1d4e79] px-5 py-2.5 text-sm font-bold text-white shadow-md shadow-black/30 ring-1 ring-white/30 transition hover:bg-[#25679e] focus:outline-none focus:ring-2 focus:ring-white">Open Finance</a>
+            <a href="/accounting" className="rounded-lg bg-[#14532d] px-5 py-2.5 text-sm font-bold text-white shadow-md shadow-black/30 ring-1 ring-white/30 transition hover:bg-[#166534] focus:outline-none focus:ring-2 focus:ring-white">Open Accounting</a>
+            <a href="/economics" className="rounded-lg bg-[#4c1d95] px-5 py-2.5 text-sm font-bold text-white shadow-md shadow-black/30 ring-1 ring-white/30 transition hover:bg-[#5b21b6] focus:outline-none focus:ring-2 focus:ring-white">Open Economics</a>
           </div>
         </section>
       )}

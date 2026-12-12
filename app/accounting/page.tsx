@@ -15,6 +15,8 @@ import { saveCalculation, getClients, saveClients } from "../../lib/store";
 import type { ClientProfile } from "../../lib/store";
 import DocumentUpload from "../../components/DocumentUpload";
 import ExportBar from "../../components/ExportBar";
+import AiInsights from "../../components/AiInsights";
+import { detectAnomalies } from "../../lib/ai-insights";
 import { flattenToRows } from "../../lib/export";
 import { extractedToText } from "../../lib/extract-document";
 import { extractNamedValues, extractTaxBrackets, parseLooseNumber, FINANCIAL_ALIASES } from "../../lib/extract-values";
@@ -318,6 +320,7 @@ export default function AccountingPage() {
   const [auditThreshold, setAuditThreshold] = useState("100000");
   const [auditError, setAuditError] = useState("");
   const [auditRows, setAuditRows] = useState<{ txn: Txn; flags: string[] }[] | null>(null);
+  const [auditSummary, setAuditSummary] = useState<string[]>([]);
 
   const runAudit = () => {
     setAuditError("");
@@ -334,14 +337,12 @@ export default function AccountingPage() {
       setAuditRows(null);
       return;
     }
-    const dups = findDuplicates(txns);
+    const report = detectAnomalies(txns, threshold);
+    setAuditSummary(report.summary);
     setAuditRows(
       txns.map((txn) => {
-        const flags: string[] = [];
-        if (dups.has(txn.id)) flags.push("Duplicate of another transaction");
-        if (Math.abs(txn.amount) > threshold) flags.push(`Amount exceeds threshold of ${fmt(threshold)}`);
-        if (txn.amount < 0) flags.push("Negative amount");
-        if (!txn.description.trim()) flags.push("Missing description");
+        const flags = [...(report.flags.get(txn.id) ?? [])];
+        if (txn.amount < 0) flags.push("Negative amount — review");
         return { txn, flags };
       }),
     );
@@ -424,6 +425,7 @@ export default function AccountingPage() {
         <div className="rounded-lg bg-green-50 px-3 py-2 dark:bg-green-950/40">
           <p className="text-sm text-green-700 dark:text-green-300">{savedMsg}</p>
           {lastSaved && <ExportBar title={lastSaved.title} rows={[...flattenToRows(lastSaved.inputs, "Input"), ...flattenToRows(lastSaved.result, "Result")]} />}
+          {lastSaved && <AiInsights tool={lastSaved.title} workspace="Accounting" inputs={lastSaved.inputs} result={lastSaved.result} />}
         </div>
       )}
 
@@ -947,7 +949,7 @@ export default function AccountingPage() {
       )}
 
       {tab === "audit" && (
-        <Card title="Audit Assistant" desc="Paste transaction lines (date,description,amount). Items are flagged deterministically — never as fraud.">
+        <Card title="Audit Assistant" desc="Paste transaction lines (date,description,amount). AI anomaly checks flag duplicate payments, round amounts, weekend entries, just-below-threshold amounts, outliers and Benford first-digit patterns — always as items to review, never as fraud.">
           <div className="space-y-4">
             <DocumentUpload sample="accounting" onExtracted={(r) => setAuditText(extractedToText(r))} />
             <Field label="Transactions">
@@ -963,6 +965,9 @@ export default function AccountingPage() {
                 <p className="text-sm text-slate-600">
                   {auditRows.filter((r) => r.flags.length > 0).length} of {auditRows.length} transaction(s) flagged as potential anomalies.
                 </p>
+                {auditSummary.map((line) => (
+                  <p key={line} className="text-sm text-slate-600">{line}</p>
+                ))}
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="text-left text-slate-500">
