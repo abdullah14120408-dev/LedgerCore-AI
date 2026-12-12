@@ -29,6 +29,7 @@ export default function DashboardPage() {
   const [docsUsed, setDocsUsed] = useState(0);
   const [workflowsUsed, setWorkflowsUsed] = useState(0);
   const [planId, setPlanId] = useState("FREE");
+  const [guideDismissed, setGuideDismissed] = useState(true);
 
   useEffect(() => {
     setCalculations(getCalculations());
@@ -39,6 +40,7 @@ export default function DashboardPage() {
     setDocsUsed(getUsage("documents"));
     setWorkflowsUsed(getUsage("workflows"));
     setPlanId(getPlan());
+    try { setGuideDismissed(localStorage.getItem("lc.guideDismissed") === "1"); } catch { setGuideDismissed(false); }
   }, []);
 
   const plan = getPlanConfig(planId);
@@ -65,6 +67,34 @@ export default function DashboardPage() {
           Subscription and Billing — view plans and upgrade
         </a>
       </header>
+
+      {!guideDismissed && (
+        <section className="rounded-2xl border border-[#0f6cbd]/30 bg-gradient-to-br from-[#0a0a0f] to-[#123a68] p-6 text-white shadow-lg">
+          <div className="flex items-start justify-between gap-4">
+            <h2 className="text-lg font-bold">Getting started with LedgerCore AI</h2>
+            <button
+              type="button"
+              aria-label="Dismiss guide"
+              className="rounded-full bg-white/10 px-3 py-1 text-xs font-semibold hover:bg-white/20 focus:outline-none focus:ring-2 focus:ring-white/60"
+              onClick={() => { setGuideDismissed(true); try { localStorage.setItem("lc.guideDismissed", "1"); } catch { /* ignore */ } }}
+            >
+              Dismiss
+            </button>
+          </div>
+          <ol className="mt-3 list-decimal space-y-1.5 pl-5 text-sm text-slate-200">
+            <li>Open a workspace — Finance, Accounting or Economics — and pick a tool.</li>
+            <li>Upload your document (PDF, scanned PDF, image, Excel, Word or CSV), or press <strong>Try a sample</strong> to see it work instantly.</li>
+            <li>Values fill in automatically. Check them, then run the tool.</li>
+            <li>Press <strong>Save result</strong>, then export it as PDF, Excel or CSV — or print it.</li>
+            <li>Everything you save is in <a href="/reports" className="font-semibold text-white underline">Reports &amp; Saved History</a>.</li>
+          </ol>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <a href="/finance" className="rounded-lg bg-white px-4 py-2 text-sm font-semibold text-[#0a0a0f] hover:bg-slate-100">Open Finance</a>
+            <a href="/accounting" className="rounded-lg bg-white/10 px-4 py-2 text-sm font-semibold text-white ring-1 ring-white/40 hover:bg-white/20">Open Accounting</a>
+            <a href="/economics" className="rounded-lg bg-white/10 px-4 py-2 text-sm font-semibold text-white ring-1 ring-white/40 hover:bg-white/20">Open Economics</a>
+          </div>
+        </section>
+      )}
 
       <section className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         {stats.map((s) => (

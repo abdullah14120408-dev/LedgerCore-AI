@@ -12,10 +12,12 @@ import {
   extractNamedValuesDetailed,
   parseAmountString,
   parseLooseNumber,
+  extractNumberSeries,
+  extractTaxBrackets,
   FINANCIAL_ALIASES,
 } from "../lib/extract-values.ts";
 import { parseDelimitedText } from "../lib/delimited.ts";
-import { parseTransactionLines } from "../lib/transactions.ts";
+import { parseTransactionLines, normaliseTxnDate } from "../lib/transactions.ts";
 import { parseCsvText, parsePdf, parsePlainText, parseXlsx } from "../lib/parse-documents.ts";
 import {
   parseBankReconciliationCase,
@@ -245,6 +247,96 @@ check("BRS case $16,420: difference reported honestly, never forced", () => {
   assert.equal(r.adjustedBankStatement, 15520);
   assert.equal(r.difference, 600);
   assert.equal(r.matches, false);
+});
+
+
+// ---------- regressions: narrative / OCR / decoy handling ----------
+check("note references and sentence decoys are not amounts", () => {
+  assert.equal(extractNamedValues({ text: "Revenue (note 12) 1,250,000" }, A).revenue, "1250000");
+  const v = extractNamedValues({ text: "Revenue was strong. Expenses were 400,000." }, A);
+  assert.equal(v.revenue, undefined);
+  assert.equal(v.expenses, "400000");
+});
+check("growth/prior mentions before the real value on one line", () => {
+  assert.equal(
+    extractNamedValues({ text: "Revenue growth of 12% took revenue to 1,250,000." }, A).revenue,
+    "1250000",
+  );
+  assert.equal(
+    extractNamedValues({ text: "Revenue rose from prior-period revenue of 900,000 to 1,250,000." }, A).revenue,
+    "1250000",
+  );
+  const v = extractNamedValues(
+    { text: "Revenue and expenses were 1,250,000 and 400,000 respectively." }, A,
+  );
+  assert.equal(v.revenue, "1250000");
+  assert.equal(v.expenses, "400000");
+});
+check("OCR digit noise O/0, l/1, broken commas; glued currency; ratio x", () => {
+  const v = extractNamedValues(
+    { text: "Tota1 Revenue 1,25O,OOO\nLiabi1ities 900,000\nAssets 3, 400,000" }, A,
+  );
+  assert.equal(v.revenue, "1250000");
+  assert.equal(v.liabilities, "900000");
+  assert.equal(v.assets, "3400000");
+  assert.equal(extractNamedValues({ text: "Revenue 1250000PKR" }, A).revenue, "1250000");
+  assert.equal(parseLooseNumber("5.2x"), 5.2);
+  assert.equal(parseLooseNumber("340,5"), 340.5);
+});
+check("year-column and note-column rows pick the current-year amount", () => {
+  const v = extractNamedValues(
+    { rows: [["Item", "Note", "2025", "2026"], ["Total Revenue", "12", "900,000", "1,250,000"]] },
+    A,
+  );
+  assert.equal(v.revenue, "1250000");
+});
+check("transaction formats: debit/credit header, Cr/Dr, space lines, day-first dates", () => {
+  const bank = parseTransactionLines(
+    "Date,Description,Debit,Credit,Balance\n2026-01-05,Client payment,,120000,1120000\n2026-01-06,Rent,50000,,1070000",
+  );
+  assert.deepEqual(bank.errors, []);
+  assert.deepEqual(bank.txns.map((t) => t.amount), [120000, -50000]);
+  const lines = parseTransactionLines(
+    "05/01/2026,Client payment,120000 Cr\n2026-01-06 Office rent -50,000.00\n2026-12-03,,250000",
+  );
+  assert.deepEqual(lines.errors, []);
+  assert.deepEqual(lines.txns.map((t) => [t.date, t.amount]), [
+    ["2026-01-05", 120000],
+    ["2026-01-06", -50000],
+    ["2026-12-03", 250000],
+  ]);
+  assert.equal(normaliseTxnDate("2026-02-30"), null);
+  const bad = parseTransactionLines("2026-01-05,Rent,-50000,950000");
+  assert.equal(bad.txns.length, 0);
+  assert.match(bad.errors[0], /extra numeric column/);
+});
+check("number series excludes years; tax brackets ignore prose", () => {
+  assert.deepEqual(
+    extractNumberSeries({ rows: [["Year", "Revenue"], ["2024", "100"], ["2025", "110"], ["2026", "120"]] }),
+    [100, 110, 120],
+  );
+  assert.deepEqual(
+    extractTaxBrackets({ text: "Up to 600,000: 0%\nAbove 600,000: 5%\nRevenue was 1,250,000." }),
+    [
+      { upTo: 600000, ratePercent: 0 },
+      { upTo: null, ratePercent: 5 },
+    ],
+  );
+});
+check("BRS variants: Rs bare amounts, unpresented, returned unpaid, overdraft", () => {
+  const c = parseBankReconciliationCase(
+    "Cash Book showed a debit balance of Rs 14,850 whereas the Bank Statement " +
+      "reflected a credit balance of Rs 15,820. Deposits in transit totalled Rs 3,450. " +
+      "Outstanding cheques: Cheque #412 for Rs 1,120, Cheque #418 for Rs 2,340 and " +
+      "Cheque #421 for Rs 890. The bank collected a note receivable of Rs 2,200 plus " +
+      "Rs 80 interest. A dishonoured cheque for Rs 1,450 was returned along with a " +
+      "Rs 25 fee. Bank service charges of Rs 45 and a standing order payment of " +
+      "Rs 600 were debited. Cheque #409 written for Rs 540 was erroneously " +
+      "recorded in the Cash Book as Rs 450.",
+  );
+  const r = computeBankReconciliation(c);
+  assert.equal(r.adjustedCashBook, 14920);
+  assert.equal(r.matches, true);
 });
 
 console.log(`\nExtraction: ${passed} passed, ${failed} failed`);

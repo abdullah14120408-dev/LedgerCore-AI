@@ -6,6 +6,7 @@ import {
   straightLineDepreciation,
   type DepreciationRow,
 } from "../lib/formulas";
+import { parseLooseNumber } from "../lib/extract-values";
 
 const fmt = (n: number) =>
   n.toLocaleString("en-PK", { maximumFractionDigits: 2, minimumFractionDigits: 2 });
@@ -16,24 +17,25 @@ export default function DepreciationCalculator() {
   const [life, setLife] = useState("5");
   const [rate, setRate] = useState("20");
   const [method, setMethod] = useState<"straight" | "reducing">("straight");
-  const [error, setError] = useState("");
-
+  const costNum = parseLooseNumber(cost);
+  const salvageNum = parseLooseNumber(salvage);
+  const lifeNum = parseLooseNumber(life);
+  const rateNum = parseLooseNumber(rate);
   let rows: DepreciationRow[] = [];
-  try {
-    rows =
-      method === "straight"
-        ? straightLineDepreciation(Number(cost), Number(salvage), Number(life))
-        : reducingBalanceDepreciation(
-            Number(cost),
-            Number(salvage),
-            Number(rate),
-            Number(life),
-          );
-    if (error) setError("");
-  } catch (e) {
-    rows = [];
-    const msg = e instanceof Error ? e.message : "Invalid input.";
-    if (msg !== error) setError(msg);
+  let error = "";
+  if (cost.trim() && salvage.trim() && life.trim() && (method === "straight" || rate.trim())) {
+    try {
+      if (costNum === null || salvageNum === null || lifeNum === null || (method === "reducing" && rateNum === null)) {
+        throw new Error("Enter numbers only — commas and currency are fine.");
+      }
+      rows =
+        method === "straight"
+          ? straightLineDepreciation(costNum, salvageNum, lifeNum)
+          : reducingBalanceDepreciation(costNum, salvageNum, rateNum ?? 0, lifeNum);
+    } catch (e) {
+      rows = [];
+      error = e instanceof Error ? e.message : "Invalid input.";
+    }
   }
 
   const input =
@@ -63,23 +65,23 @@ export default function DepreciationCalculator() {
       <div className="mt-4 grid gap-4 sm:grid-cols-4">
         <label className="text-sm font-medium">
           Cost (Rs)
-          <input className={input} type="number" min="1" value={cost}
+          <input className={input} type="text" inputMode="decimal" min="1" value={cost}
             onChange={(e) => setCost(e.target.value)} />
         </label>
         <label className="text-sm font-medium">
           Salvage value (Rs)
-          <input className={input} type="number" min="0" value={salvage}
+          <input className={input} type="text" inputMode="decimal" min="0" value={salvage}
             onChange={(e) => setSalvage(e.target.value)} />
         </label>
         <label className="text-sm font-medium">
           Useful life (years)
-          <input className={input} type="number" min="1" value={life}
+          <input className={input} type="text" inputMode="decimal" min="1" value={life}
             onChange={(e) => setLife(e.target.value)} />
         </label>
         {method === "reducing" && (
           <label className="text-sm font-medium">
             Rate (% per year)
-            <input className={input} type="number" min="0" step="0.1" value={rate}
+            <input className={input} type="text" inputMode="decimal" min="0" step="0.1" value={rate}
               onChange={(e) => setRate(e.target.value)} />
           </label>
         )}
@@ -91,8 +93,8 @@ export default function DepreciationCalculator() {
         <div className="mt-5 overflow-x-auto">
           <p className="mb-2 text-sm text-slate-700">
             {method === "straight"
-              ? `Yearly depreciation = (Rs ${fmt(Number(cost))} − Rs ${fmt(Number(salvage))}) ÷ ${life} = Rs ${fmt(rows[0].depreciation)} every year.`
-              : `Each year: depreciation = opening book value × ${rate}%. Last year is adjusted so the book value ends at Rs ${fmt(Number(salvage))}.`}
+              ? `Yearly depreciation = (Rs ${fmt(costNum ?? 0)} − Rs ${fmt(salvageNum ?? 0)}) ÷ ${life} = Rs ${fmt(rows[0].depreciation)} every year.`
+              : `Each year: depreciation = opening book value × ${rate}%. Last year is adjusted so the book value ends at Rs ${fmt(salvageNum ?? 0)}.`}
           </p>
           <table className="w-full text-left text-sm">
             <thead>

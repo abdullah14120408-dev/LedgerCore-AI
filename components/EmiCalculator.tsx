@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { calculateEmi } from "../lib/formulas";
+import { parseLooseNumber } from "../lib/extract-values";
 
 const fmt = (n: number) =>
   n.toLocaleString("en-PK", { maximumFractionDigits: 2, minimumFractionDigits: 2 });
@@ -10,16 +11,18 @@ export default function EmiCalculator() {
   const [principal, setPrincipal] = useState("1000000");
   const [rate, setRate] = useState("12");
   const [months, setMonths] = useState("60");
-  const [error, setError] = useState("");
-
+  const pNum = parseLooseNumber(principal);
+  const rNum = parseLooseNumber(rate);
+  const mNum = parseLooseNumber(months);
   let result: ReturnType<typeof calculateEmi> | null = null;
-  try {
-    result = calculateEmi(Number(principal), Number(rate), Number(months));
-    if (error) setError("");
-  } catch (e) {
-    result = null;
-    const msg = e instanceof Error ? e.message : "Invalid input.";
-    if (msg !== error) setError(msg);
+  let error = "";
+  if (principal.trim() && rate.trim() && months.trim()) {
+    try {
+      if (pNum === null || rNum === null || mNum === null) throw new Error("Enter numbers only — commas and currency are fine.");
+      result = calculateEmi(pNum, rNum, mNum);
+    } catch (e) {
+      error = e instanceof Error ? e.message : "Invalid input.";
+    }
   }
 
   const input =
@@ -35,17 +38,17 @@ export default function EmiCalculator() {
       <div className="mt-4 grid gap-4 sm:grid-cols-3">
         <label className="text-sm font-medium">
           Loan amount (Rs)
-          <input className={input} type="number" min="1" value={principal}
+          <input className={input} type="text" inputMode="decimal" value={principal}
             onChange={(e) => setPrincipal(e.target.value)} />
         </label>
         <label className="text-sm font-medium">
           Annual rate (%)
-          <input className={input} type="number" min="0" step="0.1" value={rate}
+          <input className={input} type="text" inputMode="decimal" value={rate}
             onChange={(e) => setRate(e.target.value)} />
         </label>
         <label className="text-sm font-medium">
           Months
-          <input className={input} type="number" min="1" value={months}
+          <input className={input} type="text" inputMode="decimal" value={months}
             onChange={(e) => setMonths(e.target.value)} />
         </label>
       </div>
@@ -72,10 +75,10 @@ export default function EmiCalculator() {
           <h3 className="mt-5 font-semibold">Step-by-step solution</h3>
           <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm text-slate-700">
             <li>Monthly rate r = {rate}% ÷ 12 ÷ 100 = {(result.monthlyRate * 100).toFixed(4)}% ({result.monthlyRate.toFixed(6)}).</li>
-            <li>Formula: EMI = P × r × (1+r)^n ÷ ((1+r)^n − 1), where P = Rs {fmt(Number(principal))}, n = {months} months.</li>
-            <li>(1+r)^n = {(1 + result.monthlyRate).toFixed(6)}^{months} = {Math.pow(1 + result.monthlyRate, Number(months)).toFixed(4)}.</li>
+            <li>Formula: EMI = P × r × (1+r)^n ÷ ((1+r)^n − 1), where P = Rs {fmt(pNum ?? 0)}, n = {months} months.</li>
+            <li>(1+r)^n = {(1 + result.monthlyRate).toFixed(6)}^{months} = {Math.pow(1 + result.monthlyRate, mNum ?? 0).toFixed(4)}.</li>
             <li>EMI = Rs {fmt(result.emi)} per month. Total = EMI × {months} = Rs {fmt(result.totalPayment)}.</li>
-            <li>Total interest = Rs {fmt(result.totalPayment)} − Rs {fmt(Number(principal))} = Rs {fmt(result.totalInterest)}.</li>
+            <li>Total interest = Rs {fmt(result.totalPayment)} − Rs {fmt(pNum ?? 0)} = Rs {fmt(result.totalInterest)}.</li>
           </ol>
         </div>
       )}

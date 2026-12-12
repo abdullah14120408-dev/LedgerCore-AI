@@ -2,7 +2,7 @@
 // Deterministic analysis FIRST. An LLM is only used when a server-side
 // key is configured (see app/api/assistant/route.ts). This module never
 // invents figures, prices, tax rates or citations.
-import { calculateKpis, riskScore, type KpiInput } from "./formulas";
+import { calculateKpis, riskScore, type KpiInput } from "./formulas.ts";
 
 export type EngineContext = {
   workspace?: string; tool?: string;
@@ -30,7 +30,16 @@ export function analyseFigures(figures: KpiInput) {
 export function summariseText(text: string, maxSentences = 5): { summary: string; sourceNote: string } {
   const clean = text.replace(/\s+/g, " ").trim();
   if (!clean) return { summary: "No text was supplied, so there is nothing to summarise.", sourceNote: "Empty input." };
-  const sentences = clean.split(/(?<=[.!?])\s+/).filter(Boolean);
+  // Do not split after abbreviations ("Rs. 1,250,000", "Dr. Khan",
+  // "e.g. revenue") — they are not sentence ends.
+  const protectedText = clean.replace(
+    /\b(Rs|Dr|Mr|Mrs|Ms|No|e\.g|i\.e|approx|fig)\./gi,
+    "$1\u0001",
+  );
+  const sentences = protectedText
+    .split(/(?<=[.!?])\s+/)
+    .map((x) => x.replace(/\u0001/g, "."))
+    .filter(Boolean);
   return { summary: sentences.slice(0, maxSentences).join(" "), sourceNote: `Summary of ${sentences.length} sentence(s) from the document you uploaded. This is an extractive summary — wording comes from your document, not from an external source.` };
 }
 

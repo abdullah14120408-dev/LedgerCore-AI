@@ -14,9 +14,11 @@ import type { Txn, TaxBracket } from "../../lib/formulas";
 import { saveCalculation, getClients, saveClients } from "../../lib/store";
 import type { ClientProfile } from "../../lib/store";
 import DocumentUpload from "../../components/DocumentUpload";
+import ExportBar from "../../components/ExportBar";
+import { flattenToRows } from "../../lib/export";
 import { extractedToText } from "../../lib/extract-document";
-import { extractNamedValues, parseLooseNumber, FINANCIAL_ALIASES } from "../../lib/extract-values";
-import { parseTransactionLines } from "../../lib/transactions";
+import { extractNamedValues, extractTaxBrackets, parseLooseNumber, FINANCIAL_ALIASES } from "../../lib/extract-values";
+import { parseTransactionLines, normaliseTxnDate } from "../../lib/transactions";
 import BankReconCaseSection, { type BankReconCaseInput } from "../../components/BankReconCase";
 import { parseBankReconciliationCase, isBankReconCase } from "../../lib/bank-reconciliation";
 
@@ -64,10 +66,12 @@ function findDuplicates(txns: Txn[]): Set<string> {
 export default function AccountingPage() {
   const [tab, setTab] = useState<ToolId>("categorise");
   const [savedMsg, setSavedMsg] = useState("");
+  const [lastSaved, setLastSaved] = useState<{ title: string; inputs: Record<string, unknown>; result: Record<string, unknown> | string } | null>(null);
 
   const save = (tool: string, title: string, inputs: Record<string, unknown>, result: Record<string, unknown> | string) => {
     saveCalculation({ tool, workspace: "Accounting", title, inputs, result });
-    setSavedMsg(`Saved: ${title}`);
+    setSavedMsg(`Saved: ${title} — see Reports & Saved History.`);
+    setLastSaved({ title, inputs, result });
   };
 
   /* ---------- Tool 1: Transaction Categorisation ---------- */
@@ -416,12 +420,17 @@ export default function AccountingPage() {
           </button>
         ))}
       </div>
-      {savedMsg && <p className="rounded-lg bg-green-50 px-3 py-2 text-sm text-green-700">{savedMsg}</p>}
+      {savedMsg && (
+        <div className="rounded-lg bg-green-50 px-3 py-2 dark:bg-green-950/40">
+          <p className="text-sm text-green-700 dark:text-green-300">{savedMsg}</p>
+          {lastSaved && <ExportBar title={lastSaved.title} rows={[...flattenToRows(lastSaved.inputs, "Input"), ...flattenToRows(lastSaved.result, "Result")]} />}
+        </div>
+      )}
 
       {tab === "categorise" && (
         <Card title="Transaction Categorisation" desc="One transaction per line: date,description,amount — e.g. 2026-12-01,Office rent,50000">
           <div className="space-y-4">
-            <DocumentUpload onExtracted={(r) => setCatText(extractedToText(r))} />
+            <DocumentUpload sample="accounting" onExtracted={(r) => setCatText(extractedToText(r))} />
             <Field label="Transactions">
               <textarea className={inputCls} rows={8} value={catText} onChange={(e) => setCatText(e.target.value)} placeholder={"2026-12-01,Office rent,50000\n2026-12-02,Client payment invoice 104,120000"} />
             </Field>
@@ -516,7 +525,7 @@ export default function AccountingPage() {
       {tab === "reconciliation" && (
         <Card title="Bank Reconciliation" desc="Paste the same line format (date,description,amount) for the bank statement and for the books. Matches are exact amounts within 3 days.">
           <div className="space-y-4">
-            <DocumentUpload label="Upload a bank statement or reconciliation case document" onExtracted={(r) => {
+            <DocumentUpload sample="accounting" label="Upload a bank statement or reconciliation case document" onExtracted={(r) => {
               const caseData = parseBankReconciliationCase(extractedToText(r));
               if (isBankReconCase(caseData)) {
                 // Narrative case: fill the Adjusted Cash Book / BRS
@@ -633,7 +642,29 @@ export default function AccountingPage() {
       {tab === "invoice" && (
         <Card title="Invoice Processing" desc="Add line items, check the arithmetic, and catch duplicate invoice numbers.">
           <div className="space-y-4">
-            <DocumentUpload label="Upload an invoice to extract its data" />
+            <DocumentUpload sample="accounting" label="Upload an invoice to extract its data" onExtracted={(r) => {
+              const text = extractedToText(r);
+              const num = text.match(/invoice\s*(?:no\.?|number|#)?\s*[:#]?\s*([A-Za-z0-9][A-Za-z0-9\/-]*)/i);
+              if (num && /\d/.test(num[1])) setInvNumber(num[1]);
+              const dateMatch = text.match(/(?:invoice\s*date|date)\s*[:]?\s*([0-9]{1,4}[-/][0-9]{1,2}[-/][0-9]{1,4})/i);
+              const iso = dateMatch ? normaliseTxnDate(dateMatch[1]) : null;
+              if (iso) setInvDate(iso);
+              const lines: InvoiceLine[] = [];
+              for (const row of r.rows ?? []) {
+                const cells = row.map((c) => String(c ?? "").trim());
+                const nums = cells.map((c) => parseLooseNumber(c));
+                const desc = cells.find((c, i) => c && nums[i] === null && !/description|item|qty|quantity|price|tax|total/i.test(c));
+                const values = nums.filter((n): n is number => n !== null);
+                if (desc && values.length >= 2) {
+                  lines.push({ desc, qty: String(values[0]), unitPrice: String(values[1]), taxPct: String(values[2] ?? 0) });
+                }
+              }
+              if (lines.length) setInvLines(lines);
+              else {
+                const v = extractNamedValues(r, { total: ["grand total", "total amount", "amount due", "total"] });
+                if (v.total) setInvLines([{ desc: "Invoice total (from document)", qty: "1", unitPrice: v.total, taxPct: "0" }]);
+              }
+            }} />
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label="Invoice number">
                 <input className={inputCls} value={invNumber} onChange={(e) => setInvNumber(e.target.value)} placeholder="e.g. INV-2026-0142" />
@@ -701,7 +732,13 @@ export default function AccountingPage() {
       {tab === "close" && (
         <Card title="Month-End Closing" desc="Work through the checklist. Progress is saved on this device.">
           <div className="space-y-4">
-            <DocumentUpload />
+            <DocumentUpload sample="accounting" label="Upload month-end notes — completed tasks mentioned in the document are ticked" onExtracted={(r) => {
+              const text = extractedToText(r).toLowerCase();
+              const keys = ["bank reconciliation", "receivable", "accrual", "missing documents", "financial statements"];
+              const next = checklist.map((done, i) => done || text.includes(keys[i]));
+              setChecklist(next);
+              try { localStorage.setItem(CLOSE_KEY, JSON.stringify(next)); } catch { /* storage unavailable */ }
+            }} />
             <p className="text-sm font-medium">
               Progress: {closeDone} of {CLOSE_TASKS.length} complete
             </p>
@@ -735,7 +772,7 @@ export default function AccountingPage() {
       {tab === "statements" && (
         <Card title="Financial Statement Generator" desc="Enter the figures for the period. Leave a field blank only if it does not apply — blanks are flagged as missing data, never assumed to be zero in the balance check.">
           <div className="space-y-4">
-            <DocumentUpload onExtracted={(r) => {
+            <DocumentUpload sample="accounting" onExtracted={(r) => {
               const v = extractNamedValues(r, {
                 ...FINANCIAL_ALIASES,
                 cfOp: ["cash flow from operating activities", "cash flow operating", "operating cash flow", "cash flow from operations"],
@@ -819,8 +856,11 @@ export default function AccountingPage() {
       {tab === "tax" && (
         <Card title="Tax Preparation" desc="Enter your own tax brackets — LedgerCore never invents rates and never files returns.">
           <div className="space-y-4">
-            <DocumentUpload label="Upload tax brackets to extract them (upTo,ratePercent per line)" onExtracted={(r) => {
-              setTaxBracketsText(extractedToText(r));
+            <DocumentUpload sample="accounting" label="Upload a tax schedule or brackets document to extract them" onExtracted={(r) => {
+              const brackets = extractTaxBrackets(r);
+              if (brackets.length) {
+                setTaxBracketsText(brackets.map((b) => `${b.upTo === null ? "above" : b.upTo},${b.ratePercent}`).join("\n"));
+              }
               const v = extractNamedValues(r, { taxIncome: ["taxable income"] });
               if (v.taxIncome) setTaxIncome(v.taxIncome);
             }} />
@@ -909,7 +949,7 @@ export default function AccountingPage() {
       {tab === "audit" && (
         <Card title="Audit Assistant" desc="Paste transaction lines (date,description,amount). Items are flagged deterministically — never as fraud.">
           <div className="space-y-4">
-            <DocumentUpload onExtracted={(r) => setAuditText(extractedToText(r))} />
+            <DocumentUpload sample="accounting" onExtracted={(r) => setAuditText(extractedToText(r))} />
             <Field label="Transactions">
               <textarea className={inputCls} rows={8} value={auditText} onChange={(e) => setAuditText(e.target.value)} placeholder={"2026-12-01,Office rent,50000\n2026-12-03,,250000"} />
             </Field>
@@ -979,7 +1019,16 @@ export default function AccountingPage() {
       {tab === "clients" && (
         <Card title="Client Document Collection" desc="Track which clients have submitted the documents you asked for.">
           <div className="space-y-4">
-            <DocumentUpload label="Upload a client document to extract its data" />
+            <DocumentUpload sample="accounting" label="Upload a client document — name, email and due date fill the form" onExtracted={(r) => {
+              const text = extractedToText(r);
+              const email = text.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/);
+              if (email) setClientEmail(email[0]);
+              const name = text.match(/(?:client(?:\s*name)?|prepared for|billed to)\s*[:]?\s*([A-Za-z][A-Za-z .&'-]{2,60})/i);
+              if (name) setClientName(name[1].trim());
+              const due = text.match(/(?:due(?:\s*date)?|deadline)\s*[:]?\s*([0-9]{1,4}[-/][0-9]{1,2}[-/][0-9]{1,4})/i);
+              const iso = due ? normaliseTxnDate(due[1]) : null;
+              if (iso) setClientDue(iso);
+            }} />
             <p className="text-sm font-medium">
               {pendingCount} client(s) pending · {clients.length} total
             </p>

@@ -7,6 +7,7 @@
 import { useRef, useState } from "react";
 import type { ChangeEvent, DragEvent } from "react";
 import { btnGhostCls, ErrorBox } from "./ui";
+import { SAMPLES, type SampleKind } from "../lib/samples";
 import {
   ACCEPT_ATTR,
   MAX_FILE_MB,
@@ -21,9 +22,12 @@ export default function DocumentUpload({
   label = "Upload a document to extract its data",
   onExtracted,
   onNoText,
+  sample,
 }: {
   label?: string;
   onExtracted?: (result: ExtractedPayload) => void;
+  /** Workspace sample document for the "Try a sample" button. */
+  sample?: SampleKind;
   /** Called when no text could be extracted (e.g. scanned PDF), with the reason. */
   onNoText?: (detail: string) => void;
 }) {
@@ -99,9 +103,26 @@ export default function DocumentUpload({
         accept={ACCEPT_ATTR}
         onChange={onInputChange}
       />
-      <button type="button" className={`${btnGhostCls} mt-3`} onClick={() => inputRef.current?.click()}>
-        Choose file
-      </button>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button type="button" className={btnGhostCls} onClick={() => inputRef.current?.click()}>
+          Choose file
+        </button>
+        {sample && (
+          <button
+            type="button"
+            className={btnGhostCls}
+            onClick={() => {
+              const s = SAMPLES[sample];
+              setError("");
+              setStatus("");
+              setResult({ fileName: s.fileName, text: s.text, rowCount: null, preview: [], storedOnly: false, detail: "Sample data loaded — fields filled from the sample document." } as ExtractedDocument);
+              onExtracted?.({ fileName: s.fileName, text: s.text });
+            }}
+          >
+            Try a sample
+          </button>
+        )}
+      </div>
       {status && <p className="mt-3 text-sm text-slate-600">{status}</p>}
       <ErrorBox msg={error} />
       {result && (

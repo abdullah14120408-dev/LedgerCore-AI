@@ -6,23 +6,22 @@ import { linearRegressionForecast, movingAverage, exponentialSmoothing, round2 }
 import { saveCalculation, addReport, logActivity } from "../../lib/store";
 import { summariseText } from "../../lib/ai-engine";
 import DocumentUpload from "../../components/DocumentUpload";
+import ExportBar from "../../components/ExportBar";
+import { flattenToRows } from "../../lib/export";
 import { extractedToText } from "../../lib/extract-document";
-import { parseLooseNumber } from "../../lib/extract-values";
+import { extractNumberSeries, parseLooseNumber, parseNumberList } from "../../lib/extract-values";
+import { normaliseTxnDate } from "../../lib/transactions";
 import { parseDelimitedText } from "../../lib/delimited";
 
 /** Numeric values from an extraction, in document order. */
 function numbersFromExtraction(r: { text?: string; rows?: string[][] }): string | null {
-  const cells = r.rows ? r.rows.flat() : (r.text ?? "").split(/[\n,;\t]/);
-  const vals = cells
-    .map((c) => parseLooseNumber(c.trim()))
-    .filter((n): n is number => n !== null);
-  if (!vals.length) return null;
-  return vals.join(", ");
+  const vals = extractNumberSeries(r);
+  return vals.length ? vals.join(", ") : null;
 }
 
 type TabId = "cleaning" | "forecasting" | "research" | "comparison" | "models";
 type Row = Record<string, string>;
-type CompareRow = { country: string; indicator: string; value: string; unit: string; currency: string; baseYear: string; period: string };
+type CompareRow = { country: string; indicator: string; value: string; unit: string; currency: string; baseYear: string; period: string; pppFactor?: string };
 type ModelRun = { id: string; datasetName: string; version: string; method: string; parameters: Record<string, unknown>; mape: string; createdAt: string; history: { timestamp: string; parameters: Record<string, unknown> }[] };
 
 const TABS: { id: TabId; label: string }[] = [
@@ -58,6 +57,11 @@ function loadModels(): ModelRun[] {
 }
 
 export default function EconomicsPage() {
+  const [lastSaved, setLastSaved] = useState<{ title: string; inputs: Record<string, unknown>; result: Record<string, unknown> | string } | null>(null);
+  const saveCalc = (c: { tool: string; workspace: string; title: string; inputs: Record<string, unknown>; result: Record<string, unknown> | string }) => {
+    saveCalculation(c);
+    setLastSaved({ title: c.title, inputs: c.inputs, result: c.result });
+  };
   const [tab, setTab] = useState<TabId>("cleaning");
 
   /* --- 1. Data Collection & Cleaning --- */
@@ -98,9 +102,8 @@ export default function EconomicsPage() {
         headers.forEach((h) => {
           const v = row[h];
           if (v === "") { missing += 1; return; }
-          const d = new Date(v);
-          if (!Number.isNaN(d.getTime()) && /^\d{4}[-/]\d{1,2}[-/]\d{1,2}/.test(v)) {
-            const iso = d.toISOString().slice(0, 10);
+          const iso = normaliseTxnDate(v);
+          if (iso) {
             if (iso !== v) log.push(`Standardised date "${v}" in column "${h}" to ISO ${iso}.`);
             row[h] = iso;
           }
@@ -139,7 +142,7 @@ export default function EconomicsPage() {
 
   function saveQualityReport() {
     if (!quality) return;
-    saveCalculation({
+    saveCalc({
       tool: "Data Quality Report", workspace: "economics", title: "Data quality report",
       inputs: { rows: quality.rows, columns: quality.cols },
       result: { missingValues: quality.missing, duplicates: quality.duplicates, outliers: quality.outliers, transformationLog: quality.log },
@@ -158,7 +161,7 @@ export default function EconomicsPage() {
   function runForecast() {
     setFcError(""); setFcResult(null);
     try {
-      const values = fcValues.replace(/(\d),(\d{3})(?=\D|$)/g, "$1$2").split(/[,;\n]/).map((s) => parseLooseNumber(s.trim())).filter((n): n is number => n !== null);
+      const values = parseNumberList(fcValues);
       if (values.length < 3 || values.some((v) => !Number.isFinite(v))) throw new Error("Enter at least 3 valid comma-separated numbers.");
       if (fcMethod === "linear-regression") {
         const r = linearRegressionForecast(values, 3);
@@ -180,7 +183,7 @@ export default function EconomicsPage() {
 
   function saveForecast() {
     if (!fcResult) return;
-    saveCalculation({
+    saveCalc({
       tool: "Economic Forecasting", workspace: "economics", title: `Forecast (${fcMethod})`,
       inputs: { values: fcValues, method: fcMethod, window: fcWindow, alpha: fcAlpha },
       result: { forecastNext3: fcResult.forecast, mape: fcResult.mape, note: fcResult.note },
@@ -227,7 +230,7 @@ export default function EconomicsPage() {
 
   /* --- 4. International Comparison --- */
   const [cmpRows, setCmpRows] = useState<CompareRow[]>([]);
-  const [cmpForm, setCmpForm] = useState<CompareRow>({ country: "", indicator: "", value: "", unit: "", currency: "", baseYear: "", period: "" });
+  const [cmpForm, setCmpForm] = useState<CompareRow>({ country: "", indicator: "", value: "", unit: "", currency: "", baseYear: "", period: "", pppFactor: "" });
   const [pppOn, setPppOn] = useState(false);
   const [pppFactor, setPppFactor] = useState("1");
   const [cmpError, setCmpError] = useState("");
@@ -239,7 +242,7 @@ export default function EconomicsPage() {
     }
     if (parseLooseNumber(cmpForm.value) === null) { setCmpError("Value must be a number."); return; }
     setCmpRows((prev) => [...prev, cmpForm]);
-    setCmpForm({ country: "", indicator: "", value: "", unit: "", currency: "", baseYear: "", period: "" });
+    setCmpForm({ country: "", indicator: "", value: "", unit: "", currency: "", baseYear: "", period: "", pppFactor: "" });
   }
 
   function comparisonIssues(): string[] {
@@ -258,7 +261,11 @@ export default function EconomicsPage() {
   const cmpIssues = comparisonIssues();
   const cmpFactor = parseLooseNumber(pppFactor) ?? NaN;
   const cmpSorted = [...cmpRows]
-    .map((r) => ({ ...r, adjusted: pppOn && Number.isFinite(cmpFactor) ? round2((parseLooseNumber(r.value) ?? 0) * cmpFactor) : (parseLooseNumber(r.value) ?? 0) }))
+    .map((r) => {
+      const own = r.pppFactor ? parseLooseNumber(r.pppFactor) : null;
+      const factor = own !== null && own > 0 ? own : cmpFactor;
+      return { ...r, adjusted: pppOn && Number.isFinite(factor) ? round2((parseLooseNumber(r.value) ?? 0) * factor) : (parseLooseNumber(r.value) ?? 0) };
+    })
     .sort((a, b) => b.adjusted - a.adjusted);
 
   /* --- 5. Reproducibility & Model Management --- */
@@ -294,7 +301,7 @@ export default function EconomicsPage() {
   function rerunModel(run: ModelRun) {
     setModelError(""); setRerunResult("");
     try {
-      const values = rerunValues.replace(/(\d),(\d{3})(?=\D|$)/g, "$1$2").split(/[,;\n]/).map((s) => parseLooseNumber(s.trim())).filter((n): n is number => n !== null);
+      const values = parseNumberList(rerunValues);
       if (values.length < 3 || values.some((v) => !Number.isFinite(v))) throw new Error("Enter at least 3 valid comma-separated values to re-run on.");
       let forecast: number[];
       if (run.method === "linear-regression") {
@@ -328,11 +335,17 @@ export default function EconomicsPage() {
           <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)} className={tab === t.id ? btnCls : btnGhostCls}>{t.label}</button>
         ))}
       </div>
+      {lastSaved && (
+        <div className="rounded-lg bg-green-50 px-3 py-2 dark:bg-green-950/40">
+          <p className="text-sm text-green-700 dark:text-green-300">Saved: {lastSaved.title} — see Reports &amp; Saved History.</p>
+          <ExportBar title={lastSaved.title} rows={[...flattenToRows(lastSaved.inputs, "Input"), ...flattenToRows(lastSaved.result, "Result")]} />
+        </div>
+      )}
 
       {tab === "cleaning" && (
         <Card title="Data Collection & Cleaning" desc="Upload a CSV or JSON file, or paste CSV below. The original text is preserved; dates are standardised to ISO format.">
           <div className="space-y-4">
-            <DocumentUpload onExtracted={(r) => { const t = extractedToText(r); setPasteText(t); analyseText(t); }} />
+            <DocumentUpload sample="economics" onExtracted={(r) => { const t = extractedToText(r); setPasteText(t); analyseText(t); }} />
             <Field label="Upload CSV or JSON file">
               <input className={inputCls} type="file" accept=".csv,.json,text/csv,application/json" onChange={onCleanFile} />
             </Field>
@@ -366,7 +379,7 @@ export default function EconomicsPage() {
       {tab === "forecasting" && (
         <Card title="Economic Forecasting" desc="Forecast the next 3 periods from indicator values you enter.">
           <div className="space-y-4">
-            <DocumentUpload onExtracted={(r) => { const n = numbersFromExtraction(r); if (n) setFcValues(n); }} />
+            <DocumentUpload sample="economics" onExtracted={(r) => { const n = numbersFromExtraction(r); if (n) setFcValues(n); }} />
             <Field label="Indicator values (comma-separated, oldest first)">
               <input className={inputCls} value={fcValues} onChange={(e) => setFcValues(e.target.value)} />
             </Field>
@@ -398,7 +411,7 @@ export default function EconomicsPage() {
       {tab === "research" && (
         <Card title="Research & Report Generator" desc="Build a structured report only from source text you supply. LedgerCore AI never invents papers, authors or statistics.">
           <div className="space-y-4">
-            <DocumentUpload onExtracted={(r) => setResSource(extractedToText(r))} />
+            <DocumentUpload sample="economics" onExtracted={(r) => setResSource(extractedToText(r))} />
             <Field label="Project title"><input className={inputCls} value={resTitle} onChange={(e) => setResTitle(e.target.value)} /></Field>
             <Field label="Research question"><input className={inputCls} value={resQuestion} onChange={(e) => setResQuestion(e.target.value)} /></Field>
             <Field label="Upload source text file">
@@ -423,7 +436,25 @@ export default function EconomicsPage() {
       {tab === "comparison" && (
         <Card title="International Comparison" desc="Add one row per country. Rows are only compared when unit, currency, base year and indicator match.">
           <div className="space-y-4">
-            <DocumentUpload />
+            <DocumentUpload sample="economics" label="Upload a comparison table (country, indicator, value, unit, currency, base year, period)" onExtracted={(r) => {
+              const rows = (r.rows ?? []).filter((row) => row.some((c) => String(c ?? "").trim()));
+              if (rows.length < 2) { setCmpError("No comparison table found in that document. Expected a header row plus one row per country."); return; }
+              const header = rows[0].map((c) => String(c ?? "").trim().toLowerCase());
+              const idx = (names: string[]) => header.findIndex((h) => names.some((n) => h.includes(n)));
+              const ci = idx(["country"]), ii = idx(["indicator"]), vi = idx(["value"]), ui = idx(["unit"]), cui = idx(["currency"]), bi = idx(["base"]), pi = idx(["period", "year"]), fi = idx(["ppp", "factor"]);
+              if (ci < 0 || vi < 0) { setCmpError("That table needs at least Country and Value columns."); return; }
+              const cell = (row: string[], i: number) => (i >= 0 ? String(row[i] ?? "").trim() : "");
+              const parsed: CompareRow[] = rows.slice(1)
+                .filter((row) => cell(row, ci) && parseLooseNumber(cell(row, vi)) !== null)
+                .map((row) => ({
+                  country: cell(row, ci), indicator: cell(row, ii), value: cell(row, vi),
+                  unit: cell(row, ui), currency: cell(row, cui), baseYear: cell(row, bi),
+                  period: cell(row, pi), pppFactor: cell(row, fi),
+                }));
+              if (!parsed.length) { setCmpError("No country rows with numeric values found in that document."); return; }
+              setCmpError("");
+              setCmpRows((prev) => [...prev, ...parsed]);
+            }} />
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
               <Field label="Country"><input className={inputCls} value={cmpForm.country} onChange={(e) => setCmpForm({ ...cmpForm, country: e.target.value })} /></Field>
               <Field label="Indicator"><input className={inputCls} value={cmpForm.indicator} onChange={(e) => setCmpForm({ ...cmpForm, indicator: e.target.value })} placeholder="e.g. GDP" /></Field>
@@ -432,12 +463,13 @@ export default function EconomicsPage() {
               <Field label="Currency"><input className={inputCls} value={cmpForm.currency} onChange={(e) => setCmpForm({ ...cmpForm, currency: e.target.value })} placeholder="e.g. USD" /></Field>
               <Field label="Base year"><input className={inputCls} value={cmpForm.baseYear} onChange={(e) => setCmpForm({ ...cmpForm, baseYear: e.target.value })} placeholder="e.g. 2020" /></Field>
               <Field label="Period"><input className={inputCls} value={cmpForm.period} onChange={(e) => setCmpForm({ ...cmpForm, period: e.target.value })} placeholder="e.g. 2024" /></Field>
+              <Field label="PPP factor for this country (optional)"><input className={inputCls} value={cmpForm.pppFactor ?? ""} onChange={(e) => setCmpForm({ ...cmpForm, pppFactor: e.target.value })} placeholder="e.g. 0.42" /></Field>
             </div>
             <button className={btnCls} onClick={addCompareRow}>Add row</button>
             <ErrorBox msg={cmpError} />
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" checked={pppOn} onChange={(e) => setPppOn(e.target.checked)} />
-              Apply PPP adjustment (user-supplied adjustment factor — not fetched or assumed)
+              Apply PPP adjustment (per-country factor from each row, else the shared factor below — user-supplied, never fetched or assumed)
             </label>
             {pppOn && <Num label="PPP adjustment factor (you supply this)" value={pppFactor} onChange={setPppFactor} step="0.01" />}
             {cmpIssues.length > 0 && (
@@ -457,7 +489,7 @@ export default function EconomicsPage() {
       {tab === "models" && (
         <Card title="Reproducibility & Model Management" desc="Save a model run with its exact parameters, re-run it on new values, and export it as JSON. Runs are stored locally under lc.models.">
           <div className="space-y-4">
-            <DocumentUpload label="Upload data to extract values for a re-run" onExtracted={(r) => { const n = numbersFromExtraction(r); if (n) setRerunValues(n); }} />
+            <DocumentUpload sample="economics" label="Upload data to extract values for a re-run" onExtracted={(r) => { const n = numbersFromExtraction(r); if (n) setRerunValues(n); }} />
             <Field label="Dataset name"><input className={inputCls} value={modelName} onChange={(e) => setModelName(e.target.value)} /></Field>
             <div className="grid grid-cols-2 gap-3">
               <Field label="Version"><input className={inputCls} value={modelVersion} onChange={(e) => setModelVersion(e.target.value)} /></Field>

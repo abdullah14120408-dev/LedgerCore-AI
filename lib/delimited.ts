@@ -5,20 +5,36 @@
 // from the first line. Thousands of rows parse in one linear pass.
 
 export function detectDelimiter(text: string): string {
-  const firstLine = text.replace(/^\uFEFF/, "").split(/\r?\n/).find((l) => l.trim() !== "") ?? "";
+  // Score over the first lines, not just the first: exports often
+  // start with a title row ("Monthly Statement") that contains no
+  // delimiter at all, which used to force "," for a ";" file.
+  const lines = text
+    .replace(/^\uFEFF/, "")
+    .split(/\r?\n/)
+    .filter((l) => l.trim() !== "")
+    .slice(0, 10);
   const candidates = [",", "\t", ";", "|"];
   let best = ",";
-  let bestCount = 0;
+  let bestScore = 0;
   for (const d of candidates) {
-    let count = 0;
-    let inQuotes = false;
-    for (const ch of firstLine) {
-      if (ch === '"') inQuotes = !inQuotes;
-      else if (ch === d && !inQuotes) count++;
+    let total = 0;
+    let linesWith = 0;
+    for (const line of lines) {
+      let count = 0;
+      let inQuotes = false;
+      for (const ch of line) {
+        if (ch === '"') inQuotes = !inQuotes;
+        else if (ch === d && !inQuotes) count++;
+      }
+      total += count;
+      if (count > 0) linesWith++;
     }
-    if (count > bestCount) {
+    // Consistency across lines beats a one-off burst (e.g. commas
+    // inside grouped amounts in a semicolon file).
+    const score = linesWith * 1000 + total;
+    if (score > bestScore) {
       best = d;
-      bestCount = count;
+      bestScore = score;
     }
   }
   return best;

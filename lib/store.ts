@@ -20,7 +20,16 @@ export function getCalculations(): SavedCalculation[] { return read<SavedCalcula
 export function saveCalculation(c: Omit<SavedCalculation, "id" | "createdAt">): SavedCalculation {
   const rec = { ...c, id: uid(), createdAt: new Date().toISOString() };
   const all = [rec, ...getCalculations()].slice(0, 200); write("lc.calculations", all);
-  logActivity(`${c.title} — ${c.tool}`); return rec;
+  logActivity(`${c.title} — ${c.tool}`);
+  // Also store in Supabase saved_results when signed in (no-op signed out).
+  void import("./saved-sync").then((m) => m.pushSavedToCloud(c)).catch(() => false);
+  return rec;
+}
+export function deleteCalculation(id: string) {
+  write("lc.calculations", getCalculations().filter((c) => c.id !== id));
+}
+export function deleteReport(id: string) {
+  write("lc.reports", getReports().filter((r) => r.id !== id));
 }
 export function getDocuments(): DocRecord[] { return read<DocRecord[]>("lc.documents", []); }
 export function addDocument(d: Omit<DocRecord, "id" | "createdAt">): DocRecord {

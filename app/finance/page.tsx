@@ -35,8 +35,10 @@ import { saveCalculation, getCalculations, logActivity } from "../../lib/store";
 import { analyseFigures, summariseText } from "../../lib/ai-engine";
 import EmiCalculator from "../../components/EmiCalculator";
 import DocumentUpload from "../../components/DocumentUpload";
+import ExportBar from "../../components/ExportBar";
+import { flattenToRows } from "../../lib/export";
 import { extractedToText } from "../../lib/extract-document";
-import { extractNamedValues, extractNamedValuesDetailed, parseLooseNumber, FINANCIAL_ALIASES } from "../../lib/extract-values";
+import { extractNamedValues, extractNamedValuesDetailed, extractNumberSeries, parseLooseNumber, parseNumberList as parseNumberListLib, FINANCIAL_ALIASES } from "../../lib/extract-values";
 import { parseTransactionLines } from "../../lib/transactions";
 import BankReconCaseSection, { type BankReconCaseInput } from "../../components/BankReconCase";
 import { parseBankReconciliationCase, isBankReconCase } from "../../lib/bank-reconciliation";
@@ -45,12 +47,8 @@ import { parseBankReconciliationCase, isBankReconCase } from "../../lib/bank-rec
  * and other text are skipped, so a labelled table still fills a
  * history field with its figures. */
 function numbersFromExtraction(r: { text?: string; rows?: string[][] }): string | null {
-  const cells = r.rows ? r.rows.flat() : (r.text ?? "").split(/[\n,;\t]/);
-  const vals = cells
-    .map((c) => parseLooseNumber(c.trim()))
-    .filter((n): n is number => n !== null);
-  if (!vals.length) return null;
-  return vals.join(", ");
+  const vals = extractNumberSeries(r);
+  return vals.length ? vals.join(", ") : null;
 }
 import DepreciationCalculator from "../../components/DepreciationCalculator";
 
@@ -61,17 +59,11 @@ function errMsg(e: unknown): string {
 }
 
 function parseNumberList(text: string, label: string): number[] {
-  // Values may be separated by commas, semicolons or new lines, and may
-  // themselves contain thousands commas ("1,250,000, 900,000"), currency
-  // or accounting parentheses. Grouped numbers are rejoined first.
-  const cleaned = text.replace(/(\d),(\d{3})(?=\D|$)/g, "$1$2");
-  const parts = cleaned.split(/[,;\n]/).map((s) => s.trim()).filter(Boolean);
-  if (parts.length === 0) throw new Error(`Enter at least one ${label} value, separated by commas.`);
-  return parts.map((p) => {
-    const n = parseLooseNumber(p);
-    if (n === null) throw new Error(`"${p}" is not a valid number in ${label}.`);
-    return n;
-  });
+  try {
+    return parseNumberListLib(text);
+  } catch {
+    throw new Error(`Enter valid ${label} values, separated by commas (grouped numbers like 1,250,000 are fine).`);
+  }
 }
 
 /** Blank string -> undefined; non-numeric -> throws. */
@@ -129,7 +121,8 @@ function SaveButton({
       >
         Save result
       </button>
-      {saved && <span className="text-sm text-green-700">Saved to your calculations.</span>}
+      {saved && <span className="text-sm text-green-700">Saved — see Reports &amp; Saved History.</span>}
+      <ExportBar title={title} rows={[...flattenToRows(inputs, "Input"), ...flattenToRows(result, "Result")]} />
     </div>
   );
 }
@@ -262,7 +255,7 @@ function ExtractorTool({ onSaved }: { onSaved: () => void }) {
       title="Financial Data Extractor"
       desc="Upload a document, paste CSV text (columns: field,value,source) or document text, or type figures manually. Extracted values fill the fields below. Nothing is invented — only values actually found are shown, with their source."
     >
-      <DocumentUpload
+      <DocumentUpload sample="finance"
         onNoText={(detail) => setNotice(`No values could be filled from that file. ${detail}`)}
         onExtracted={(r) => {
           setCsv(extractedToText(r));
@@ -386,7 +379,7 @@ function ForecastingTool({ onSaved }: { onSaved: () => void }) {
 
   return (
     <Card title="Forecasting" desc="Forecast revenue for the next 3 periods from the historical values you enter. No external data is used.">
-      <DocumentUpload onExtracted={(r) => { const n = numbersFromExtraction(r); if (n) setHistory(n); }} />
+      <DocumentUpload sample="finance" onExtracted={(r) => { const n = numbersFromExtraction(r); if (n) setHistory(n); }} />
       <Field label="Historical revenue values (comma-separated, oldest first)">
         <input className={inputCls} value={history} onChange={(e) => setHistory(e.target.value)} placeholder="100000, 120000, 115000, 140000, 155000" />
       </Field>
@@ -484,7 +477,7 @@ function ReportTool({ onSaved }: { onSaved: () => void }) {
 
   return (
     <Card title="Report Generator" desc="Generate an Income Statement, Balance Sheet and Cash Flow summary from the figures you enter. Blank fields count as 0.">
-      <DocumentUpload onExtracted={(r) => {
+      <DocumentUpload sample="finance" onExtracted={(r) => {
         const v = extractNamedValues(r, FINANCIAL_ALIASES);
         if (v.revenue) setRevenue(v.revenue);
         if (v.cogs) setCogs(v.cogs);
@@ -618,7 +611,7 @@ function ReconTool({ onSaved }: { onSaved: () => void }) {
 
   return (
     <Card title="Reconciliation" desc="Match bank transactions against book transactions. A match needs the same amount and a date within 3 days. One transaction per line: date,description,amount.">
-      <DocumentUpload label="Upload a bank statement or reconciliation case document" onExtracted={(r) => {
+      <DocumentUpload sample="finance" label="Upload a bank statement or reconciliation case document" onExtracted={(r) => {
         const caseData = parseBankReconciliationCase(extractedToText(r));
         if (isBankReconCase(caseData)) {
           setReconCase({ data: caseData, nonce: Date.now() });
@@ -701,7 +694,7 @@ function ResearchTool({ onSaved }: { onSaved: () => void }) {
 
   return (
     <Card title="Investment Research Assistant" desc="Summarises only the document text you paste below. It never invents market prices, quotes, or external facts — if a price is not in your text, it will not appear in the summary.">
-      <DocumentUpload onExtracted={(r) => setText(extractedToText(r))} />
+      <DocumentUpload sample="finance" onExtracted={(r) => setText(extractedToText(r))} />
       <Field label="Document text (paste your report, filing, or notes here)">
         <textarea className={inputCls} rows={8} value={text} onChange={(e) => setText(e.target.value)} placeholder="Paste the document text here…" />
       </Field>
@@ -753,7 +746,7 @@ function RiskTool({ onSaved }: { onSaved: () => void }) {
 
   return (
     <Card title="Risk Assessment" desc="A deterministic, rule-based risk score from the ratios you supply. Missing ratios are flagged, never assumed.">
-      <DocumentUpload onExtracted={(r) => {
+      <DocumentUpload sample="finance" onExtracted={(r) => {
         const v = extractNamedValues(r, {
           currentRatio: ["current ratio"],
           debtToEquity: ["debt to equity ratio", "debt to equity", "debt equity ratio"],
@@ -830,7 +823,7 @@ function ScenarioTool({ onSaved }: { onSaved: () => void }) {
 
   return (
     <Card title="Scenario Analysis" desc="Compare base, optimistic and pessimistic cases. Enter the % change in revenue and expenses for each scenario relative to the base case.">
-      <DocumentUpload onExtracted={(r) => {
+      <DocumentUpload sample="finance" onExtracted={(r) => {
         const v = extractNamedValues(r, {
           baseRevenue: ["base revenue", ...FINANCIAL_ALIASES.revenue],
           baseExpenses: ["base expenses", ...FINANCIAL_ALIASES.expenses],
@@ -900,7 +893,15 @@ function CashFlowTool({ onSaved }: { onSaved: () => void }) {
 
   return (
     <Card title="Cash Flow Management" desc="Enter inflows and outflows as positive amounts, comma-separated (one value per period).">
-      <DocumentUpload />
+      <DocumentUpload sample="finance" onExtracted={(r) => {
+        const v = extractNamedValues(r, FINANCIAL_ALIASES);
+        if (v.cashIn) setInflows(v.cashIn);
+        if (v.cashOut) setOutflows(v.cashOut);
+        if (!v.cashIn && !v.cashOut) {
+          const n = numbersFromExtraction(r);
+          if (n) setInflows(n);
+        }
+      }} />
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Cash inflows (comma-separated)">
           <input className={inputCls} value={inflows} onChange={(e) => setInflows(e.target.value)} placeholder="500000, 450000, 600000" />
@@ -937,6 +938,22 @@ function CashFlowTool({ onSaved }: { onSaved: () => void }) {
 
 /* ---------- 9. KPI Dashboard (state lifted to the page, shared with the chatbot) ---------- */
 
+function fillKpiFromExtraction(
+  r: { text?: string; rows?: string[][] },
+  onChange: (key: keyof KpiInput, value: string) => void,
+) {
+  const aliases: Record<string, string[]> = {};
+  KPI_FIELDS.forEach((f) => { aliases[f.key] = [f.label, f.key.replace(/([A-Z])/g, " $1")]; });
+  aliases.revenue = [...FINANCIAL_ALIASES.revenue, ...aliases.revenue];
+  aliases.cogs = [...FINANCIAL_ALIASES.cogs, ...aliases.cogs];
+  aliases.operatingExpenses = [...FINANCIAL_ALIASES.expenses, ...aliases.operatingExpenses];
+  aliases.totalAssets = [...FINANCIAL_ALIASES.assets, ...aliases.totalAssets];
+  aliases.totalLiabilities = [...FINANCIAL_ALIASES.liabilities, ...aliases.totalLiabilities];
+  aliases.totalEquity = [...FINANCIAL_ALIASES.equity, ...aliases.totalEquity];
+  const v = extractNamedValues(r, aliases);
+  KPI_FIELDS.forEach((f) => { if (v[f.key]) onChange(f.key, v[f.key]); });
+}
+
 function KpiTool({
   values,
   onChange,
@@ -966,7 +983,7 @@ function KpiTool({
 
   return (
     <Card title="KPI Dashboard" desc="Enter the figures you have. Only KPIs whose inputs are complete are shown; the rest are listed below with the inputs they still need. These same figures power the Financial Data Chatbot.">
-      <DocumentUpload
+      <DocumentUpload sample="finance"
         onExtracted={(r) => {
           const aliases: Record<string, string[]> = {};
           KPI_FIELDS.forEach((f) => { aliases[f.key] = [f.label, f.key.replace(/([A-Z])/g, " $1")]; });
@@ -1023,9 +1040,11 @@ function KpiTool({
 
 function ChatbotTool({
   kpiValues,
+  onKpiChange,
   onSaved,
 }: {
   kpiValues: Record<keyof KpiInput, string>;
+  onKpiChange: (key: keyof KpiInput, value: string) => void;
   onSaved: () => void;
 }) {
   const [question, setQuestion] = useState("");
@@ -1062,7 +1081,7 @@ function ChatbotTool({
 
   return (
     <Card title="Financial Data Chatbot" desc="Ask about the figures you entered in the KPI Dashboard. Answers come only from those figures, via deterministic analysis — no invented numbers, prices, or external facts.">
-      <DocumentUpload />
+      <DocumentUpload sample="finance" label="Upload a financial document — figures fill the KPI data this chatbot answers from" onExtracted={(r) => fillKpiFromExtraction(r, onKpiChange)} />
       <Field label="Your question">
         <input className={inputCls} value={question} onChange={(e) => setQuestion(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") ask(); }} placeholder="e.g. What is my gross margin? Is my current ratio healthy?" />
       </Field>
@@ -1110,7 +1129,20 @@ function InvestmentTool({ onSaved }: { onSaved: () => void }) {
   return (
     <div className="space-y-6">
       <Card title="Investment Appraisal" desc="Compound interest, NPV and IRR from the figures you enter. Cash flows are comma-separated, earliest first (the first value is usually the negative initial outlay).">
-        <DocumentUpload />
+        <DocumentUpload sample="finance" onExtracted={(r) => {
+          const v = extractNamedValues(r, {
+            principal: ["loan amount", "principal amount", "principal", "initial investment", "investment amount"],
+            rate: ["annual interest rate", "interest rate", "annual rate", "discount rate", "rate of return"],
+            years: ["term in years", "number of years", "years", "tenure"],
+            months: ["term in months", "number of months", "months", "tenure in months"],
+          });
+          if (v.principal) { setCiPrincipal(v.principal); setEmiPrincipal(v.principal); }
+          if (v.rate) { setCiRate(v.rate); setEmiRate(v.rate); setNpvRate(v.rate); }
+          if (v.years) setCiYears(v.years);
+          if (v.months) setEmiMonths(v.months);
+          const series = extractNumberSeries(r);
+          if (series.length >= 2 && !v.principal) { setNpvFlows(series.join(", ")); setIrrFlows(series.join(", ")); }
+        }} />
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Num label="Principal (compound interest)" value={ciPrincipal} onChange={setCiPrincipal} />
           <Num label="Annual rate %" value={ciRate} onChange={setCiRate} />
@@ -1269,7 +1301,7 @@ export default function FinancePage() {
         {active === "scenarios" && <ScenarioTool onSaved={refreshSavedCount} />}
         {active === "cashflow" && <CashFlowTool onSaved={refreshSavedCount} />}
         {active === "kpis" && <KpiTool values={kpiValues} onChange={updateKpi} onSaved={refreshSavedCount} />}
-        {active === "chatbot" && <ChatbotTool kpiValues={kpiValues} onSaved={refreshSavedCount} />}
+        {active === "chatbot" && <ChatbotTool kpiValues={kpiValues} onKpiChange={updateKpi} onSaved={refreshSavedCount} />}
         {active === "investment" && <InvestmentTool onSaved={refreshSavedCount} />}
       </div>
     </main>

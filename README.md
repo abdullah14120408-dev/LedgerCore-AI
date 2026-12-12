@@ -155,14 +155,21 @@ git push -u origin main
   webhook endpoint and a test checkout are run. Stripe is the test
   route only: it is not available to Pakistan-based sellers, so it
   must not be used as the live payment route.
-- No OCR provider is chosen and no OCR key exists; PDF/image extraction
-  is **BLOCKED**. Server XLSX/DOCX parsing works (verified 2026-12-10).
+- PDF/image extraction works without any OCR key: text PDFs are parsed
+  with visual-layout reconstruction, scanned PDFs and images are OCR'd
+  in the browser (tesseract.js). Excel (all sheets), Word, CSV/TSV/TXT
+  up to 25 MB are read in the browser; narrative cases (e.g. bank
+  reconciliation prose) are parsed into the matching tool.
+- Results export as PDF, Excel, CSV or print from every workspace and
+  from Reports & Saved History. Saved calculations sync to Supabase
+  `saved_results` when signed in (browser-only otherwise, labelled).
+  Every tool has a clearly labelled "Try a sample" document.
 - Email delivery depends on Supabase Auth settings in the dashboard;
   no app email provider is wired up.
 - Auth works only when Supabase is configured; otherwise the app runs
   in demo mode and protected routes are not enforced server-side.
-- Google sign-in needs the Google provider enabled in the Supabase
-  dashboard; until then the button returns Supabase's error.
+- Google sign-in is enabled in Supabase (provider configured and
+  published 2026-12-11).
 - The assistant's per-minute rate limit is in-memory and resets on
   restart (the monthly plan limit is persistent in Supabase).
 - No Content-Security-Policy header is set yet (see

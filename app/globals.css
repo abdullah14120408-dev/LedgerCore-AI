@@ -120,3 +120,11 @@ table tbody tr:hover {
 .dark .text-blue-800 { color: #93c5fd; }
 .dark .bg-blue-50\/60 { background-color: rgba(30, 58, 95, 0.35); }
 .dark .bg-slate-50\/80 { background-color: #0d1521; }
+
+/* Print-friendly: content only, no app chrome, always light */
+@media print {
+  aside, header, footer, nav, button { display: none !important; }
+  body { background: #fff !important; color: #0a0a0f !important; }
+  main { max-width: 100% !important; padding: 0 !important; }
+  section, div { box-shadow: none !important; }
+}
